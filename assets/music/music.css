@@ -196,3 +196,5 @@ body[data-room=roaming] .room-background { background: radial-gradient(ellipse a
   #track-excerpt { display: block; width: 100%; overflow: visible; -webkit-line-clamp: unset; font-size: clamp(20px, 2.4vw, 24px); line-height: 1.55; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
+
+.note-essay-link { display: inline-block; margin-bottom: 18px; font-size: 12px; }

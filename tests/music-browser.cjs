@@ -70,6 +70,7 @@ const ready = new Promise((resolve,reject) => {
     await page.locator('#room').selectOption('roaming');
     assert.equal(await page.locator('#room-preview').getAttribute('href'),'/music/roaming/');
     await page.locator('#room').selectOption('chinese');
+    await page.locator('#noteUrl').fill('/post/2026-11-10-流浪的小行星/');
     await page.locator('#note').fill('第一段听后记。\n<script>window.musicInjected=true</script>');
     await page.locator('.excerpt-text').first().fill('One more side.');
     await page.locator('.excerpt-translation-input').first().fill('再听一面。');
@@ -81,9 +82,12 @@ const ready = new Promise((resolve,reject) => {
     await page.locator('#tags').fill('华语, 夜晚');await page.locator('#featured').check();
     await page.locator('#save').click();await page.waitForFunction(()=>document.getElementById('save-status').textContent.startsWith('已保存'));
     let state=await (await page.request.get(base+'/api/music-edit')).json();assert.equal(state.tracks.length,1);assert.equal(state.tracks[0].album,'叶惠美');assert.deepEqual(state.tracks[0].excerptLines,[{text:'One more side.',translation:'再听一面。'},{text:'再听一遍，仍然喜欢。',translation:''}]);assert.equal(state.tracks[0].playbackSourceId,'573579809');
+    assert.equal(await page.locator('#noteUrl').inputValue(),'/post/2026-11-10-流浪的小行星/');
     assert.equal(await page.locator('.excerpt-line').count(),2,'重新打开唱片时保留逐句输入');
     const publicPage=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
     await publicPage.goto(base+'/music/chinese/');await publicPage.waitForFunction(()=>document.getElementById('track-title').textContent==='晴天');
+    assert.equal(await publicPage.locator('#note-essay-link').getAttribute('href'),'/post/2026-11-10-流浪的小行星/');
+    assert.equal(await publicPage.locator('#note-essay-link').isVisible(),true);
     const desktopExcerpt=await publicPage.evaluate(()=>{const box=s=>document.querySelector(s).getBoundingClientRect();return {excerpt:box('.excerpt-section').toJSON(),story:box('.record-story').toJSON(),anchor:box('.shelf-anchor').toJSON(),scene:box('.listening-scene').toJSON(),collection:box('.collection').toJSON()};});
     assert.ok(Math.abs(desktopExcerpt.excerpt.left-desktopExcerpt.scene.left)<2 && Math.abs(desktopExcerpt.excerpt.right-desktopExcerpt.scene.right)<2 && Math.abs(desktopExcerpt.excerpt.bottom-desktopExcerpt.scene.bottom)<2,'宽屏歌词带应占据唱片画面底部整行');
     assert.ok(desktopExcerpt.excerpt.top>desktopExcerpt.story.bottom && desktopExcerpt.anchor.top>=desktopExcerpt.excerpt.top && desktopExcerpt.anchor.bottom<=desktopExcerpt.excerpt.bottom,'歌词带不应遮挡正文，下翻按钮应在歌词带内');
@@ -156,6 +160,12 @@ const ready = new Promise((resolve,reject) => {
     await publicPage.waitForFunction(()=>document.getElementById('track-title').textContent==='短曲');
     const first=await geometry();await publicPage.locator('.record-card').filter({hasText:long.title}).click();
     assert.equal(await publicPage.locator('#track-title').textContent(),long.title);
+    assert.equal(await publicPage.locator('#note-essay-link').isVisible(),false);
+    assert.equal(await publicPage.locator('#note-essay-link').getAttribute('href'),null);
+    const selectedUrl=publicPage.url();
+    await publicPage.reload();
+    await publicPage.waitForFunction(title=>document.getElementById('track-title').textContent===title,long.title);
+    assert.equal(publicPage.url(),selectedUrl);
     assert.equal(await publicPage.locator('#track-excerpt').textContent(),'第二段摘录');
     assert.equal(await publicPage.locator('#excerpt-progress').textContent(),'01 / 01');
     assert.equal(await publicPage.locator('#netease-player').getAttribute('src'),null,'没有网易云 ID 的歌曲应停止之前的播放');

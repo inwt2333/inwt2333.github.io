@@ -2,6 +2,79 @@
   "version": 1,
   "tracks": [
     {
+      "title": "流浪的小行星圆舞曲",
+      "artist": "上海彩虹室内合唱团",
+      "album": "星河旅馆（无念白版）",
+      "note": "上海的秋天匆匆退场，家乡却已落雪。一片梧桐叶和一首圆舞曲，让我想起那些用枯荣标记时间的树。\n\n这一次，把长长的听后记写成了一篇随笔。",
+      "composer": "",
+      "performers": "",
+      "work": "",
+      "date": "2026-11-10",
+      "sourceId": "1874436159",
+      "url": "https://music.163.com/song?id=1874436159",
+      "cover": "https://p1.music.126.net/O0_UDR6-NH964I03gCCh2w==/109951166344107934.jpg",
+      "playbackSourceId": "",
+      "excerptLines": [
+        {
+          "text": "就这样 转啊转啊转",
+          "translation": ""
+        },
+        {
+          "text": "日复一日 年复一年",
+          "translation": ""
+        },
+        {
+          "text": "我根本不用去猜想",
+          "translation": ""
+        },
+        {
+          "text": "未来怎样 明天吃什么",
+          "translation": ""
+        },
+        {
+          "text": "总之父亲 会安排一切",
+          "translation": ""
+        },
+        {
+          "text": "总之母亲 会料理所有",
+          "translation": ""
+        },
+        {
+          "text": "总之安妮 每天会敲门",
+          "translation": ""
+        },
+        {
+          "text": "下午三点",
+          "translation": ""
+        },
+        {
+          "text": "闭上了眼睛 假装大家都在",
+          "translation": ""
+        },
+        {
+          "text": "努力再感受一回",
+          "translation": ""
+        },
+        {
+          "text": "我多么地希望 此刻的我",
+          "translation": ""
+        },
+        {
+          "text": "是我的小时候",
+          "translation": ""
+        }
+      ],
+      "room": "chinese",
+      "tags": [
+        "彩虹合唱",
+        "反复听"
+      ],
+      "featured": false,
+      "duration": 453,
+      "id": "c55bf13370304cb2",
+      "noteUrl": "/post/2026-11-10-流浪的小行星/"
+    },
+    {
       "title": "New Friends and Old Faces",
       "artist": "Evan Call",
       "album": "TVアニメ『葬送のフリーレン』Original Soundtrack",

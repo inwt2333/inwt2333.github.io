@@ -90,6 +90,14 @@
     }
     $('track-information').replaceChildren(info);
     $('track-note').textContent = track.note || '这张唱片的听后记，留待下一次落笔。';
+    const essayLink = $('note-essay-link');
+    essayLink.hidden = true;
+    essayLink.removeAttribute('href');
+    if (typeof track.noteUrl === 'string' && /^\/post\/[^/?#]+\/$/.test(track.noteUrl) &&
+        !track.noteUrl.includes(String.fromCharCode(92)) && !track.noteUrl.split('/').some(part => part === '.' || part === '..')) {
+      essayLink.href = track.noteUrl;
+      essayLink.hidden = false;
+    }
     setExcerpt(track);
     $('track-information').hidden = !info.children.length;
     document.querySelector('.record-reading').scrollTop = 0;
@@ -128,6 +136,9 @@
     }
     document.querySelector('.quiet-note').hidden = !shell.hidden;
     document.querySelectorAll('.record-card').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === track.id)));
+    const address = new URL(location.href);
+    address.searchParams.set('track', track.id);
+    history.replaceState(null, '', address);
     if (scroll) {
       $('track-title').tabIndex = -1;
       $('track-title').focus({preventScroll: true});
@@ -172,7 +183,10 @@
       if (!Array.isArray(data.tracks)) throw new Error('format');
       tracks = data.tracks.filter(t => t.room === room);
       $('track-count').textContent = tracks.length ? `${String(tracks.length).padStart(2, '0')} 张收藏` : '等待第一张收藏';
-      if (tracks.length) select(tracks.find(t => t.featured) || tracks[0]);
+      if (tracks.length) {
+        const requested = new URL(location.href).searchParams.get('track');
+        select(tracks.find(t => t.id === requested) || tracks.find(t => t.featured) || tracks[0]);
+      }
       filters(); renderRecords();
     } catch {
       $('collection-state').textContent = '唱片柜暂时没有打开。';
