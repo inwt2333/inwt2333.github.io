@@ -21,10 +21,10 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
   const pixelRatio = Math.min(devicePixelRatio, coarse ? 1.35 : 1.6);
   renderer.setPixelRatio(pixelRatio);
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = .98;
+  renderer.toneMappingExposure = 1.04;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.setAttribute('aria-label', '训练馆三维空间。拖动环顾，滚轮移动，WASD 行走。Tab 可选择器材，Esc 打开选项。');
   container.prepend(renderer.domElement);
@@ -55,9 +55,10 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
     previous.dispose();
     hdr.dispose();
     requestFrame();
+    scheduleInteriorProbe();
     setTimeout(() => pmrem.dispose(), 0);
   }, undefined, () => pmrem.dispose());
-  scene.environmentIntensity = .5;
+  scene.environmentIntensity = .82;
   scene.environmentRotation.y = 1.5;
   // The wallpaper wraps around the whole horizon at infinity. Unlike a finite
   // plane, its sides cannot become visible when walking up to or along the glass.
@@ -115,13 +116,13 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
 
   // Layered architectural lighting: diffuse window, soft sun, warm ceiling.
   RectAreaLightUniformsLib.init();
-  scene.add(new THREE.HemisphereLight('#dce9ef', '#68614f', .32));
-  const sunlight = new THREE.DirectionalLight('#ffead0', 3.6);
+  scene.add(new THREE.HemisphereLight('#dce9ef', '#68614f', .42));
+  const sunlight = new THREE.DirectionalLight('#ffead0', 3.15);
   sunlight.position.set(-25, 17, -5); sunlight.target.position.set(2, 0, 2);
   sunlight.castShadow = true;
-  sunlight.shadow.mapSize.set(coarse ? 1024 : 2048, coarse ? 1024 : 2048);
-  Object.assign(sunlight.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 60 });
-  sunlight.shadow.normalBias = .025; sunlight.shadow.bias = -.00015; sunlight.shadow.radius = 3;
+  sunlight.shadow.mapSize.set(coarse ? 1024 : 2560, coarse ? 1024 : 2560);
+  Object.assign(sunlight.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 54 });
+  sunlight.shadow.normalBias = .018; sunlight.shadow.bias = -.00012; sunlight.shadow.radius = 4;
   scene.add(sunlight, sunlight.target);
   const windowLight = new THREE.RectAreaLight('#dcecf7', 1.2, 19, 4.4);
   windowLight.position.set(-9.7, 3.1, .3); windowLight.lookAt(2, 1.2, .3); scene.add(windowLight);
@@ -193,6 +194,49 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
   batchStaticGroup(props);
   // Noninteractive equipment (bench and dumbbell rack) uses the same batching.
   for (const group of scene.children) if (group.isGroup && ![architecture, props, glazing, contacts].includes(group) && !group.userData.station) batchStaticGroup(group);
+
+  // Capture the gym itself for more convincing chrome and coated-steel reflections.
+  let probeQueued = false, probeReady = false;
+  function scheduleInteriorProbe() {
+    if (probeQueued || probeReady) return;
+    probeQueued = true;
+    setTimeout(() => {
+      probeQueued = false;
+      if (dead || !renderer.getContext()) return;
+      const resolution = coarse ? 64 : 128;
+      const cube = new THREE.WebGLCubeRenderTarget(resolution, {
+        type: THREE.HalfFloatType,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+      });
+      const capture = new THREE.CubeCamera(.1, 38, cube);
+      capture.position.set(0, 2.3, .2);
+      scene.add(capture);
+      const oldEnvironment = scene.environment;
+      const wasMirrorVisible = mirror.visible;
+      scene.environment = null;
+      mirror.visible = false;
+      renderer.shadowMap.needsUpdate = true;
+      try {
+        capture.update(renderer, scene);
+        const local = new THREE.PMREMGenerator(renderer);
+        const result = local.fromCubemap(cube.texture);
+        scene.environment = result.texture;
+        scene.environmentIntensity = coarse ? .68 : .78;
+        oldEnvironment?.dispose();
+        probeReady = true;
+        requestFrame();
+        setTimeout(() => local.dispose(), 0);
+      } catch {
+        scene.environment = oldEnvironment;
+      } finally {
+        mirror.visible = wasMirrorVisible;
+        scene.remove(capture);
+        cube.dispose();
+      }
+    }, 1800);
+  }
+  scheduleInteriorProbe();
 
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: coarse ? 0 : 2 }));
   composer.addPass(new RenderPass(scene, camera));
