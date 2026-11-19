@@ -1,4 +1,4 @@
-import { exerciseName } from './data.mjs?v=journal-nov05';
+import { exerciseName } from './data.mjs?v=journal-nov18';
 
 const dayMs = 86400000;
 const shift = (date, n) => new Date(Date.parse(`${date}T00:00:00Z`) + n * dayMs).toISOString().slice(0, 10);
