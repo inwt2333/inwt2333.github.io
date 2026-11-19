@@ -1,6 +1,6 @@
-import { stations, exercises, publishedEntries, exerciseName, byDate, dateLabel, localDate, cardioMinutes, validateJournal } from './data.mjs?v=journal-nov07';
+import { stations, exercises, publishedEntries, exerciseName, byDate, dateLabel, localDate, cardioMinutes, validateJournal } from './data.mjs?v=journal-nov18';
 import { musclePanel } from './anatomy.mjs?v=leg-machine-1';
-import { reportHTML } from './report.mjs?v=daily-1';
+import { reportHTML } from './report.mjs?v=daily-2';
 
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -352,7 +352,7 @@ addEventListener('keydown', event => {
   }
 });
 // Full-viewport scene. The journal remains independent of the GPU renderer.
-import('./room.mjs?v=interior-probe-1').then(({ createRoom }) => createRoom({
+import('./room.mjs?v=journal-nov18').then(({ createRoom }) => createRoom({
   container: $('#scene'),
   onHover: hint,
   onMenu: () => menu.showModal(),

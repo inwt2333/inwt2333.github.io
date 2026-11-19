@@ -20,7 +20,32 @@ test('November 7 records preserve final sets, cable loads and cardio distance', 
   ]);
   assert.deepEqual(entry('cardio').segments, [{ name: '爬坡', minutes: 35 }]);
   assert.equal(entry('cardio').note, '距离 2.8 km');
-  assert.deepEqual(summary(publishedEntries), { days: 10, strength: 55, minutes: 271 });
+  assert.deepEqual(summary(publishedEntries), { days: 17, strength: 97, minutes: 401 });
+});
+
+test('November 8–18 preserves new machine variations, units, fatigue notes and split sets', () => {
+  const day = date => publishedEntries.filter(e => e.date === `2026-11-${date}`);
+  const get = (date, exercise) => day(date).find(e => e.exercise === exercise);
+  const sets = (date, exercise) => get(date, exercise).loads.map(l => [l.weight, l.reps, l.sets, l.unit]);
+  assert.deepEqual(['08','10','12','15','16','17','18'].map(d => day(d).length), [7,7,5,6,8,6,7]);
+  assert.deepEqual(sets('08','upper-fly'), [[15,12,1,'kg'],[20,12,2,'kg']]);
+  assert.deepEqual(sets('08','chest'), [[15,12,2,'kg'],[15,6,1,'kg']]);
+  assert.match(get('10','row').note, /吃力/);
+  assert.deepEqual(sets('10','chest'), [[15,12,1,'kg'],[20,10,1,'kg'],[15,8,1,'kg']]);
+  assert.deepEqual(sets('12','cable-lat'), [[30,12,1,'kg'],[35,12,2,'kg']]);
+  assert.deepEqual(sets('15','upper-fly'), [[25,12,1,'kg'],[20,12,2,'kg']]);
+  assert.deepEqual(sets('15','abs'), [[50,12,2,'kg'],[50,16,1,'kg']]);
+  assert.deepEqual(sets('16','lever-lat'), [[27,12,1,'lb'],[37,12,2,'lb']]);
+  assert.deepEqual(sets('16','leg-press'), [[30,12,1,'kg']]);
+  assert.deepEqual(sets('17','reverse-fly'), [[20,12,3,'kg']]);
+  assert.deepEqual(sets('18','reverse-fly'), [[15,12,2,'kg'],[20,12,1,'kg']]);
+  assert.deepEqual(sets('18','abs'), [[55,12,2,'kg'],[55,16,1,'kg']]);
+  assert.deepEqual(['08','10','15','17'].map(d => get(d,'cardio').note),
+    ['距离 2.5 km','距离 2.5 km','距离 3.3 km','距离 2.5 km']);
+  assert.ok(stations.find(s => s.id === 'pull').exercises.includes('lever-lat'));
+  assert.ok(stations.find(s => s.id === 'fly').exercises.includes('upper-fly'));
+  assert.ok(stations.find(s => s.id === 'fly').exercises.includes('reverse-fly'));
+  assert.ok(stations.find(s => s.id === 'legs').exercises.includes('leg-press'));
 });
 
 test('November 3–5 preserve uneven sets, load changes and fatigue notes without repeating November 2', () => {
@@ -66,7 +91,7 @@ test('November 2 retains changing loads, final chest set and neutral grip pulldo
 });
 
 test('handwritten journal defaults omitted sets to one and retains mixed loads and units', () => {
-  assert.deepEqual(summary(publishedEntries), { days: 10, strength: 55, minutes: 271 });
+  assert.deepEqual(summary(publishedEntries), { days: 17, strength: 97, minutes: 401 });
   const abs = publishedEntries.find(e => e.date === '2026-10-22' && e.exercise === 'abs');
   assert.deepEqual(abs.loads, [
     { weight: 35, unit: 'kg', reps: 12, sets: 1 },
@@ -117,7 +142,7 @@ test('October 30 and 31 preserve load changes, effort note, and cardio distance'
     { weight: 27, unit: 'lb', reps: 12, sets: 3 });
   assert.equal(day31.find(e => e.exercise === 'abs').loads[0].weight, 45);
   assert.equal(day31.find(e => e.exercise === 'cardio').note, '距离 2.1 km');
-  assert.deepEqual(summary(publishedEntries), { days: 10, strength: 55, minutes: 271 });
+  assert.deepEqual(summary(publishedEntries), { days: 17, strength: 97, minutes: 401 });
 });
 
 test('old local saves and backups migrate omitted sets to one without changing explicit sets', () => {
