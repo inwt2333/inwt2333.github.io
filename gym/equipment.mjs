@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildStrengthStations } from './strength.mjs?v=pavilion-1';
 import { RoundedBoxGeometry } from '../assets/vendor/three/addons/geometries/RoundedBoxGeometry.js';
 import { publishedEntries } from './data.mjs?v=journal-nov18';
 
@@ -16,10 +17,10 @@ export function createEquipment(scene, m) {
   }
   function box(parent, size, xyz, material = m.frame, radius = .025, rotation) {
     const r = Math.min(radius, ...size.map(v => v * .45));
-    const worldUV = material === m.wall || material === m.concrete || material === m.upholstery || material === m.upholsteryWarm;
-    const uvScale = material === m.wall || material === m.concrete ? .5 : 2;
+    const worldUV = [m.wall, m.concrete, m.timber, m.floorRubber].includes(material);
+    const uvScale = material === m.timber ? .56 : .5;
     const shape = get(`b${size}:${r}:${worldUV}:${uvScale}`, () => {
-      const result = r ? new RoundedBoxGeometry(...size, 2, r) : new THREE.BoxGeometry(...size);
+      const result = r ? new RoundedBoxGeometry(...size, r >= .032 ? 2 : 1, r) : new THREE.BoxGeometry(...size);
       if (worldUV) {
         const p = result.attributes.position, n = result.attributes.normal, uv = result.attributes.uv;
         const scale = uvScale;
@@ -50,29 +51,84 @@ export function createEquipment(scene, m) {
     return object;
   }
   function cable(parent, points, radius = .009) {
-    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
-    return mesh(parent, new THREE.TubeGeometry(curve, points.length * 8, radius, 6, false), m.cable);
+    // A loaded cable spans straight between pulleys and bends only at a guide.
+    const route = new THREE.CurvePath();
+    const nodes = points.map(p => new THREE.Vector3(...p));
+    let start = nodes[0];
+    for (let i = 1; i < nodes.length - 1; i++) {
+      const pivot = nodes[i];
+      const before = nodes[i - 1].clone().sub(pivot);
+      const after = nodes[i + 1].clone().sub(pivot);
+      const bend = Math.min(.045, before.length() * .25, after.length() * .25);
+      const entry = pivot.clone().addScaledVector(before.normalize(), bend);
+      const exit = pivot.clone().addScaledVector(after.normalize(), bend);
+      route.add(new THREE.LineCurve3(start, entry));
+      route.add(new THREE.QuadraticBezierCurve3(entry, pivot, exit));
+      start = exit;
+    }
+    route.add(new THREE.LineCurve3(start, nodes.at(-1)));
+    return mesh(parent, new THREE.TubeGeometry(route, points.length * 10, radius, 7, false), m.cable);
   }
   function bolt(parent, xyz, axis = 'z', radius = .033) {
     return cylinder(parent, radius, .028, xyz, m.bolt, axis === 'z' ? [Math.PI / 2, 0, 0] : axis === 'x' ? [0, 0, Math.PI / 2] : null, radius, 6);
   }
-  function pad(parent, size, xyz, rotation, warm = false) {
-    const object = box(parent, size, xyz, warm ? m.upholsteryWarm : m.upholstery, .06, rotation);
-    const piping = new THREE.Group();
-    object.add(piping);
-    const [w, h, d] = size;
-    // Raised piping on the perimeter of the upholstered cushion.
-    const yy = h * .25;
-    for (const x of [-w / 2 + .025, w / 2 - .025]) tube(piping, [x, yy, -d / 2 + .05], [x, yy, d / 2 - .05], .004, m.seam, 6);
-    for (const z of [-d / 2 + .025, d / 2 - .025]) tube(piping, [-w / 2 + .05, yy, z], [w / 2 - .05, yy, z], .004, m.seam, 6);
-    return object;
+  // A cushion is lofted through a welt, padded shoulder and crowned face.
+  // The rings follow the seat's taper so the piping catches light around corners.
+  function pad(parent, [width, height, depth], xyz, rotation = [0, 0, 0], warm = false) {
+    const upright = height > depth;
+    const length = upright ? height : depth, thick = upright ? depth : height;
+    const group = new THREE.Group();
+    group.position.set(...xyz);
+    if (rotation) group.rotation.set(...rotation);
+    if (upright) group.rotateX(Math.PI / 2);
+    parent.add(group);
+    function contour(angle, scale, lift) {
+      const signed = v => Math.sign(v) * Math.pow(Math.abs(v), .55);
+      const z = signed(Math.sin(angle)), x = signed(Math.cos(angle));
+      const taper = upright ? .87 + .13 * Math.cos(z * 2) : .94 + .06 * z;
+      return new THREE.Vector3(x * width * .5 * scale * taper, thick * lift, z * length * .5 * scale);
+    }
+    const key = 'cushion:' + [width, length, thick, upright];
+    const rings = [[.015, -.5], [.88, -.5], [.97, -.38], [1, -.08], [.99, .22], [.95, .41], [.8, .53], [.46, .65], [.015, .69]];
+    const sides = 40;
+    const surface = get(key, () => {
+      const vertices = [], uv = [], indices = [];
+      for (const [scale, lift] of rings) {
+        for (let j = 0; j < sides; j++) {
+          const v = contour(j * Math.PI * 2 / sides, scale, lift);
+          vertices.push(...v.toArray());
+          uv.push(v.x * 2 + .5, (v.z + v.y * .25) * 2 + .5);
+        }
+      }
+      for (let i = 0; i < rings.length - 1; i++) for (let j = 0; j < sides; j++) {
+        const p = i * sides + j, q = i * sides + (j + 1) % sides;
+        indices.push(p, p + sides, q, q, p + sides, q + sides);
+      }
+      for (let j = 1; j < sides - 1; j++) {
+        const top = (rings.length - 1) * sides;
+        indices.push(0, j, j + 1, top, top + j + 1, top + j);
+      }
+      const shape = new THREE.BufferGeometry();
+      shape.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      shape.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      shape.setIndex(indices);
+      shape.computeVertexNormals();
+      return shape;
+    });
+    mesh(group, surface, warm ? m.upholsteryWarm : m.upholstery);
+    const welt = get(key + ':welt', () => {
+      const points = Array.from({length: sides}, (_, j) => contour(j * Math.PI * 2 / sides, 1, .05));
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, true), sides, .0035, 5, true);
+    });
+    mesh(group, welt, m.seam);
+    return group;
   }
   function handle(parent, a, b) {
-    tube(parent, a, b, .026, m.chrome);
-    const start = new THREE.Vector3(...a).lerp(new THREE.Vector3(...b), .22);
-    tube(parent, start.toArray(), b, .038, m.rubber);
-    const end = new THREE.Vector3(...a).lerp(new THREE.Vector3(...b), .96);
-    cylinder(parent, .041, .025, end.toArray(), m.chrome);
+    const start = new THREE.Vector3(...a), end = new THREE.Vector3(...b);
+    const at = u => start.clone().lerp(end, u).toArray();
+    tube(parent, a, b, .023, m.chrome);
+    tube(parent, at(.18), at(.98), .033, m.rubber, 20);
+    for (const t of [.17, .97]) tube(parent, at(t), at(t + .03), .034, m.frameLight);
   }
   function pulley(parent, xyz, axis = 'x') {
     const rotation = axis === 'x' ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0];
@@ -85,38 +141,6 @@ export function createEquipment(scene, m) {
     box(g, [.24, .07, .3], [x, .055, z], m.rubber, .025);
     box(g, [.2, .045, .25], [x, .11, z], m.frame, .025);
     bolt(g, [x, .14, z], 'y');
-  }
-  function chassis(g, { tall = false, noBack = false, wide = .62, warm = false } = {}) {
-    for (const x of [-wide, wide]) {
-      frame(g, [x, .16, -.58], [x, .16, .93], .13, .1);
-      frame(g, [x, .16, -.58], [x, tall ? 2.65 : 1.92, -.58], .11, .12);
-      foot(g, x, -.57); foot(g, x, .89);
-      bolt(g, [x, .2, .34]);
-      bolt(g, [x, 1.64, -.5]);
-    }
-    frame(g, [-wide, .17, -.58], [wide, .17, -.58], .11);
-    frame(g, [-wide, tall ? 2.65 : 1.92, -.58], [wide, tall ? 2.65 : 1.92, -.58], .11);
-    const top = tall ? 2.4 : 1.7;
-    box(g, [.74, top - .17, .37], [0, top / 2 + .12, -.73], m.frame, .07);
-    // Exposed front opening shows individual iron plates, guide rods and pin.
-    box(g, [.59, 1.12, .025], [0, .85, -.513], m.plastic, .015);
-    for (let i = 0; i < 13; i++) {
-      box(g, [.47, .057, .26], [0, .3 + i * .067, -.42], m.plate, .012);
-      cylinder(g, .01, .008, [.12, .3 + i * .067, -.28], m.chrome, [Math.PI / 2, 0, 0], .01, 8);
-    }
-    for (const x of [-.19, .19]) tube(g, [x, .22, -.4], [x, top - .1, -.4], .017, m.chrome);
-    cylinder(g, .026, .16, [.13, .57, -.21], m.brass, [Math.PI / 2, 0, 0]);
-    cylinder(g, .044, .045, [.13, .57, -.13], m.brass, [Math.PI / 2, 0, 0]);
-    cable(g, [[.15, .57, -.13], [.32, .54, -.1], [.34, .9, -.2], [.23, 1.2, -.28]], .0035);
-    frame(g, [0, .2, .43], [0, .79, .43], .12);
-    pad(g, [.69, .14, .73], [0, .84, .43], null, warm);
-    box(g, [.58, .05, .61], [0, .75, .43], m.frame, .025);
-    if (!noBack) {
-      frame(g, [0, .3, -.03], [0, 1.54, -.14], .11);
-      pad(g, [.58, .82, .16], [0, 1.29, -.08], [-.1, 0, 0], warm);
-    }
-    box(g, [.17, .19, .035], [wide + .01, .58, -.43], m.steel, .008);
-    for (let i = 0; i < 4; i++) bolt(g, [wide, .48 + i * .065, -.405], 'z', .015);
   }
   const groups = new Map();
   const obstacles = [];
@@ -132,174 +156,7 @@ export function createEquipment(scene, m) {
     obstacles.push({ x: xyz[0], z: xyz[2], w: bounds[0] / 2, d: bounds[1] / 2 });
     return group;
   }
-  // Two aligned strength rows on a 3.7 m grid; the front aisle stays open.
-  station('pull', [-4.5, 0, -5.6], g => {
-    chassis(g, { tall: true, noBack: true });
-    for (const x of [-.62, .62]) frame(g, [x, 2.65, -.58], [x, 2.65, .75], .11);
-    frame(g, [-.62, 2.65, .75], [.62, 2.65, .75], .11);
-    pulley(g, [0, 2.66, .63]); pulley(g, [0, 2.66, -.43]);
-    cable(g, [[0, 1.25, -.43], [0, 2.66, -.43], [0, 2.73, .56], [0, 2.1, .72]]);
-    tube(g, [-.72, 2.02, .72], [-.44, 2.14, .72], .027, m.chrome);
-    tube(g, [-.44, 2.14, .72], [.44, 2.14, .72], .027, m.chrome);
-    handle(g, [-.44, 2.14, .72], [-.82, 1.98, .72]);
-    handle(g, [.44, 2.14, .72], [.82, 1.98, .72]);
-    for (const x of [-.25, .25]) cylinder(g, .115, .38, [x, 1.02, .5], m.upholstery, [0, 0, Math.PI / 2]);
-    tube(g, [-.5, 1.02, .5], [.5, 1.02, .5], .027, m.chrome);
-  });
-  station('fly', [-.8, 0, -5.6], g => {
-    // Dual adjustable cable fly: two independent stacks with cables meeting at chest height.
-    for (const s of [-1, 1]) {
-      const x = s * .83;
-      for (const z of [-.58, .8]) foot(g, x, z);
-      frame(g, [x, .16, -.58], [x, .16, .8], .11, .12);
-      frame(g, [x, .16, -.58], [x, 2.35, -.58], .11, .12);
-      frame(g, [x, 2.35, -.58], [x, 2.35, .8], .1, .11);
-      frame(g, [x, .16, .8], [x, 2.35, .8], .09, .1);
-      box(g, [.57, 1.35, .035], [x, .92, -.515], m.plastic, .015);
-      for (let i = 0; i < 11; i++) box(g, [.46, .065, .25], [x, .27 + i * .075, -.42], m.plate, .012);
-      for (const z of [-.34, -.02]) tube(g, [x + s * .17, .2, z], [x + s * .17, 2.24, z], .018, m.chrome);
-      pulley(g, [x, 1.82, -.53]); pulley(g, [x, 1.22, .78]);
-      cable(g, [[x, .95, -.35], [x, 1.82, -.53], [x, 1.22, .78], [s * .18, 1.22, 1.05]]);
-      handle(g, [s * .18, 1.22, 1.05], [0, 1.22, 1.12]);
-      cylinder(g, .1, .12, [x, 2.35, -.58], m.steel, [0, 0, Math.PI / 2]);
-    }
-    for (const x of [-.52, .52]) frame(g, [x, .16, -.15], [x, .48, -.15], .08);
-    frame(g, [-.52, .16, -.15], [.52, .16, -.15], .08);
-    pad(g, [.72, .13, .78], [0, .52, -.15], null, true);
-    frame(g, [0, .57, -.45], [0, 1.02, -.45], .08);
-    pad(g, [.36, .62, .13], [0, 1.31, -.45], null, true);
-  }, 0, [2.45, 2.35]);
-  station('shoulder', [2.9, 0, -5.6], g => {
-    chassis(g, { warm: true });
-    for (const s of [-1, 1]) {
-      cylinder(g, .11, .16, [s * .61, 1.9, -.59], m.steel, [Math.PI / 2, 0, 0]);
-      frame(g, [s * .6, 1.88, -.58], [s * .93, 2.26, .36], .09);
-      handle(g, [s * .93, 2.26, .36], [s * .52, 2.26, .65]);
-      bolt(g, [s * .61, 1.9, -.48]);
-      cable(g, [[s * .6, 1.85, -.6], [0, 1.77, -.42], [0, 1.2, -.42]]);
-    }
-  });
-  station('chest', [6.6, 0, -5.6], g => {
-    chassis(g, { warm: true });
-    for (const s of [-1, 1]) {
-      frame(g, [s * .61, 1.91, -.58], [s * .95, 1.36, .58], .1);
-      handle(g, [s * .95, 1.36, .58], [s * .55, 1.36, .91]);
-      cylinder(g, .13, .13, [s * .61, 1.9, -.57], m.steel, [Math.PI / 2, 0, 0]);
-      bolt(g, [s * .61, 1.9, -.48]);
-    }
-  }, 0);
-  station('row', [-4.5, 0, -.2], g => {
-    // Low cable row with an open center, separate seat, angled footplates and low pulley.
-    for (const x of [-.58, .58]) {
-      foot(g, x, -.58); foot(g, x, .82);
-      frame(g, [x, .16, -.58], [x, .16, .82], .12, .13);
-      frame(g, [x, .16, -.58], [x, 1.94, -.58], .12, .13);
-      frame(g, [x, 1.94, -.58], [0, 1.94, -.58], .11, .12);
-      box(g, [.44, 1.18, .03], [x, .78, -.505], m.plastic, .015);
-      for (let i = 0; i < 11; i++) box(g, [.36, .06, .22], [x, .28 + i * .075, -.43], m.plate, .012);
-      tube(g, [x + Math.sign(x) * .14, .2, -.35], [x + Math.sign(x) * .14, 1.88, -.35], .018, m.chrome);
-    }
-    frame(g, [-.58, .17, -.25], [.58, .17, -.25], .11);
-    frame(g, [0, .17, -.24], [0, .48, .18], .09);
-    pad(g, [.64, .13, .65], [0, .53, .16]);
-    frame(g, [0, .58, -.18], [0, 1.35, -.28], .1);
-    pad(g, [.52, .68, .15], [0, 1.38, -.3], [-.12, 0, 0]);
-    for (const s of [-1, 1]) {
-      box(g, [.3, .38, .06], [s * .36, .43, .66], m.rubber, .025, [-.25, 0, 0]);
-      for (let i = 0; i < 5; i++) box(g, [.26, .018, .012], [s * .36, .29 + i * .06, .7], m.steel, .003);
-    }
-    pulley(g, [0, .34, .82], 'z');
-    cable(g, [[0, .34, .82], [0, .38, .56], [0, .62, .34], [0, .86, .16]]);
-    handle(g, [-.22, .86, .16], [.22, .86, .16]);
-  }, 0, [1.8, 2.2]);
-  station('abs', [-.8, 0, -.2], g => {
-    chassis(g, { noBack: true });
-    for (const s of [-1, 1]) {
-      frame(g, [s * .61, 1.8, -.58], [s * .55, 1.98, .42], .09);
-      frame(g, [s * .55, 1.98, .42], [s * .34, 1.58, .66], .09);
-      bolt(g, [s * .61, 1.8, -.49]);
-    }
-    frame(g, [0, .28, -.2], [0, .48, -.2], .1);
-    pad(g, [.7, .14, .78], [0, .55, .2]);
-    frame(g, [0, .61, -.22], [0, 1.32, -.32], .1);
-    pad(g, [.58, .82, .17], [0, 1.38, -.34], [-.12, 0, 0]);
-    frame(g, [-.4, 1.82, .42], [.4, 1.82, .42], .09);
-    pad(g, [.72, .38, .22], [0, 1.68, .57], [.08, 0, 0], true);
-    for (const s of [-1, 1]) handle(g, [s * .42, 1.79, .43], [s * .42, 1.5, .7]);
-  }, 0);
-  station('legs', [2.9, 0, -.2], g => {
-    chassis(g, { warm: true });
-    pad(g, [.7, .14, .82], [0, .84, .64], null, true);
-    frame(g, [0, .78, .89], [0, .31, 1.35], .12);
-    cylinder(g, .15, 1.13, [0, .4, 1.29], m.upholsteryWarm, [0, 0, Math.PI / 2]);
-    cylinder(g, .11, .12, [.3, .78, .89], m.steel, [0, 0, Math.PI / 2]);
-    for (const s of [-1, 1]) handle(g, [s * .52, .81, .47], [s * .52, 1.05, .49]);
-  }, 0, [1.8, 2.6]);
-
-  // Seated dual leg extension / curl: side stack, knee-axis cam and two rollers.
-  // Local +Z is the user's facing direction; the ankle roller sits below the knee.
-  station('leg-curl', [6.6, 0, -.2], g => {
-    for (const x of [-.6, .65]) {
-      frame(g, [x, .15, -.7], [x, .15, 1.15], .12, .14);
-      foot(g, x, -.65); foot(g, x, 1.1);
-    }
-    frame(g, [-.6, .17, -.6], [1.1, .17, -.6], .12);
-    frame(g, [-.6, .17, .85], [.65, .17, .85], .12);
-    frame(g, [0, .2, -.45], [0, .83, .05], .14);
-    frame(g, [0, .2, .65], [0, .83, .4], .12);
-    box(g, [.71, .055, .79], [0, .83, .14], m.steel, .025);
-    pad(g, [.73, .15, .82], [0, .93, .14], [-.055, 0, 0], true);
-    frame(g, [0, .3, -.4], [0, 1.62, -.6], .13);
-    pad(g, [.64, .84, .18], [0, 1.4, -.42], [-.18, 0, 0], true);
-    // Backrest carriage, adjustment holes and a brass release pin.
-    frame(g, [0, 1.06, -.35], [0, 1.06, -.7], .075, .075, m.chrome);
-    for (let i = 0; i < 5; i++) bolt(g, [.08, 1.05, -.36 - i * .06], 'x', .014);
-    cylinder(g, .04, .12, [.13, 1.05, -.52], m.brass, [0, 0, Math.PI / 2]);
-    for (const s of [-1, 1]) {
-      frame(g, [s * .43, .25, .05], [s * .48, .96, .1], .07);
-      handle(g, [s * .48, .96, -.04], [s * .48, .96, .43]);
-    }
-    // Right-hand knee pivot with a perforated range-of-motion selector disc.
-    const pivot = [.62, .91, .6];
-    frame(g, [.65, .17, .55], pivot, .11);
-    cylinder(g, .31, .065, pivot, m.steel, [0, 0, Math.PI / 2], .31, 48);
-    cylinder(g, .23, .073, [.665, .91, .6], m.frameLight, [0, 0, Math.PI / 2], .23, 40);
-    for (let i = 0; i < 9; i++) {
-      const a = -.65 + i * .32;
-      cylinder(g, .018, .009, [.707, .91 + Math.cos(a) * .185, .6 + Math.sin(a) * .185], m.plastic, [0, 0, Math.PI / 2], .018, 10);
-    }
-    cylinder(g, .075, .17, [.7, .91, .6], m.chrome, [0, 0, Math.PI / 2]);
-    bolt(g, [.8, .91, .6], 'x', .052);
-    cylinder(g, .038, .1, [.76, 1.05, .72], m.brass, [0, 0, Math.PI / 2]);
-    frame(g, [.64, .91, .6], [.64, .36, 1.03], .085);
-    frame(g, [.64, .36, 1.03], [.64, .36, 1.32], .065, .065, m.chrome);
-    tube(g, [-.43, .36, 1.3], [.68, .36, 1.3], .036, m.chrome);
-    // Two separate ankle pads, stitched endcaps and exposed stainless axle.
-    for (const x of [-.2, .2]) {
-      cylinder(g, .135, .36, [x, .36, 1.3], m.upholsteryWarm, [0, 0, Math.PI / 2], .135, 32);
-      for (const s of [-1, 1]) cylinder(g, .128, .012, [x + s * .172, .36, 1.3], m.seam, [0, 0, Math.PI / 2]);
-    }
-    bolt(g, [-.45, .36, 1.3], 'x');
-    // Height-adjustable thigh restraint holds the knees down for seated curls.
-    frame(g, [-.5, .32, .48], [-.5, 1.2, .48], .065, .065, m.chrome);
-    for (let i = 0; i < 4; i++) bolt(g, [-.46, .84 + i * .07, .48], 'x', .012);
-    cylinder(g, .038, .12, [-.57, 1.02, .48], m.brass, [0, 0, Math.PI / 2]);
-    tube(g, [-.5, 1.18, .48], [.45, 1.18, .48], .033, m.chrome);
-    for (const x of [-.2, .2]) cylinder(g, .105, .34, [x, 1.18, .48], m.upholsteryWarm, [0, 0, Math.PI / 2], .105, 32);
-    // Side-mounted weight tower leaves the seat and leg mechanism unobstructed.
-    const tower = new THREE.Group(); tower.position.set(1.03, 0, -.39); g.add(tower);
-    box(tower, [.58, 1.68, .42], [0, 1.01, 0], m.frame, .065);
-    box(tower, [.44, 1.28, .035], [0, .93, .224], m.plastic, .02);
-    for (let i = 0; i < 14; i++) {
-      box(tower, [.39, .055, .3], [0, .3 + i * .063, .14], m.plate, .01);
-      cylinder(tower, .012, .01, [0, .3 + i * .063, .298], m.chrome, [Math.PI / 2, 0, 0], .012, 10);
-    }
-    for (const x of [-.15, .15]) tube(tower, [x, .24, .14], [x, 1.64, .14], .014, m.chrome);
-    cylinder(tower, .035, .13, [0, .68, .34], m.brass, [Math.PI / 2, 0, 0]);
-    pulley(g, [1.03, 1.68, -.28]); pulley(g, [1.03, .29, -.28]);
-    cable(g, [[1.03, 1.21, -.25], [1.03, 1.69, -.25], [1.1, 1.54, -.24], [1.1, .29, -.24], [.76, .25, .36], [.66, .72, .83]], .008);
-    foot(g, 1.05, -.65); foot(g, 1.05, .08);
-  }, 0, [2.8, 3]);
+  buildStrengthStations(station, { box, mesh, tube, frame, cylinder, cable, pulley, foot, handle, pad, bolt }, m);
 
   function screen(parent, width, height, xyz, rotation) {
     const canvas = document.createElement('canvas'); canvas.width = 512; canvas.height = 256;
@@ -314,18 +171,25 @@ export function createEquipment(scene, m) {
     return mesh(parent, new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ map, emissiveMap: map, emissive: '#ffffff', emissiveIntensity: .65, roughness: .25, metalness: .2 }), xyz, rotation);
   }
   function treadmill(g) {
-    box(g, [1.46, .23, 2.8], [0, .2, .22], m.frame, .1);
+    box(g, [1.28, .175, 2.7], [0, .19, .24], m.frame, .078);
+    box(g, [1.38, .24, .56], [0, .34, -.83], m.shell, .094, [.13, 0, 0]);
+    for (let i = -4; i <= 4; i++) box(g, [.012, .009, .17], [i * .052, .463, -.82], m.frame, .002, [.13,0,0]);
     box(g, [1.09, .028, 2.37], [0, .335, .34], m.rubber, .008);
-    for (let z = -.76; z < 1.52; z += .045) box(g, [1.05, .004, .008], [0, .354, z], m.plastic, .001);
+    for (const z of [-.76, 1.46]) cylinder(g, .073, 1.09, [0, .262, z], m.rubber, [0, 0, Math.PI / 2]);
     for (const s of [-1, 1]) {
-      box(g, [.17, .04, 2.34], [s * .64, .34, .33], m.frameLight, .015);
+      box(g, [.17, .12, 2.63], [s * .625, .291, .27], m.shell, .052);
+      box(g, [.115, .023, 2.02], [s * .625, .357, .36], m.rubber, .009);
+      box(g, [.18, .148, .27], [s * .625, .25, 1.5], m.frame, .052);
       frame(g, [s * .66, .3, -.81], [s * .66, 1.52, -1.05], .095, .12);
       handle(g, [s * .66, 1.38, -.92], [s * .66, 1.38, .25]);
       cylinder(g, .15, .09, [s * .65, .16, 1.47], m.rubber, [0, 0, Math.PI / 2]);
       bolt(g, [s * .65, .16, 1.53]);
     }
-    box(g, [1.45, .38, .13], [0, 1.65, -1.02], m.plastic, .07, [-.42, 0, 0]);
-    screen(g, .79, .28, [0, 1.68, -.937], [-.42, 0, 0]);
+    frame(g, [-.66, 1.48, -1.01], [.66, 1.48, -1.01], .082);
+    frame(g, [0, 1.49, -1.02], [0, 1.69, -1.12], .13);
+    const console = box(g, [.89, .45, .092], [0, 1.77, -1.09], m.shell, .042, [-.31, 0, 0]);
+    box(console, [.865,.425,.027], [0,0,.05], m.plastic, .013);
+    screen(console, .755, .321, [0, .012, .065]);
     box(g, [1.36, .07, .3], [0, 1.44, -.8], m.plastic, .04);
     cylinder(g, .062, .017, [0, 1.49, -.72], m.brass);
     for (const s of [-1, 1]) {
@@ -384,14 +248,16 @@ export function createEquipment(scene, m) {
     display.position.set(0, .01, .063); tablet.add(display);
   }, -.35, [1, 1]);
 
-  // Adjustable bench, dumbbell rack, kettlebells and spare plates complete the room.
+  // Adjustable bench and two-tier dumbbell rack in the free-weight area.
   const bench = new THREE.Group(); bench.position.set(0, 0, 5.5); bench.rotation.y = 0; scene.add(bench);
   frame(bench, [0, .2, -1], [0, .2, 1.1], .12);
   for (const z of [-.9, 1]) { frame(bench, [-.48, .12, z], [.48, .12, z], .1); foot(bench, -.48, z); foot(bench, .48, z); }
   frame(bench, [0, .2, -.7], [0, .65, -.3], .1);
   frame(bench, [0, .2, .7], [0, .66, .7], .1);
   pad(bench, [.66, .15, 1.4], [0, .73, -.25], [-.09, 0, 0]); pad(bench, [.66, .15, .53], [0, .67, .79]);
-  cylinder(bench, .075, .85, [0, .61, .42], m.chrome, [0, 0, Math.PI / 2]);
+  frame(bench, [0,.2,-.76],[0,.6,.22],.073,.09,m.frameLight);
+  frame(bench, [0,.66,.46],[0,.52,.25],.12);
+  cylinder(bench, .075, .28, [0, .585, .38], m.chrome, [0, 0, Math.PI / 2]);
   const rack = new THREE.Group(); rack.position.set(8.55, 0, 4.2); rack.rotation.y = -Math.PI / 2; scene.add(rack);
   for (const x of [-1.4, 1.4]) { frame(rack, [x, .12, -.3], [x, 1.22, -.18], .1); frame(rack, [x, .12, -.3], [x, .12, .52], .12); foot(rack, x, .5); }
   for (const y of [.55, 1.12]) {

@@ -17,7 +17,7 @@ const base = process.env.GYM_TEST_URL || 'http://127.0.0.1:8198/gym/';
       });
       let releaseAssets;
       const holdAssets = new Promise(resolve => { releaseAssets = resolve; });
-      await page.route(/\/(studio-small\.hdr|scenery\.webp|textures\/[^/]+|art\/[^/]+)$/, async route => {
+      await page.route(/\/(room-light\.hdr|scenery\.webp|textures\/[^/]+|art\/[^/]+)$/, async route => {
         await holdAssets;
         await route.continue();
       });

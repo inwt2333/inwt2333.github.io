@@ -352,7 +352,7 @@ addEventListener('keydown', event => {
   }
 });
 // Full-viewport scene. The journal remains independent of the GPU renderer.
-import('./room.mjs?v=journal-nov18').then(({ createRoom }) => createRoom({
+import('./room.mjs?v=pavilion-1').then(({ createRoom }) => createRoom({
   container: $('#scene'),
   onHover: hint,
   onMenu: () => menu.showModal(),

@@ -1,13 +1,19 @@
 # Scene assets
 
-The scene, equipment, wood, rubber and powder-coat microtextures are authored in this repository. All runtime assets are served locally.
+The room and equipment meshes are authored in this repository. All runtime assets are served locally.
 
 - Three.js 0.180.0 and its addons: MIT, license at `../assets/vendor/three/LICENSE`.
-- `studio-small.hdr`: [Studio Small 08](https://polyhaven.com/a/studio_small_08), Poly Haven. Downsampled in linear light from the 1K original to 256 × 128 RGBE with `tools/compact_gym_hdr.py`; loaded after the room becomes interactive.
+- `studio-small.hdr`: [Studio Small 08](https://polyhaven.com/a/studio_small_08), Poly Haven. Downsampled in linear light from the 1K original to 256 × 128 RGBE with `tools/compact_gym_hdr.py`. This studio lighting was used when baking the interior probe.
+- `room-light.hdr`: World-aligned 256 x 128 RGBE panorama captured from the furnished gym at (0.8, 1.85, 0.9) metres, using the studio as indirect light. The glass, lit ceiling and visible artwork contribute to the capture. It loads progressively and is filtered for material roughness. The wall mirror renders the current camera view separately.
 - `scenery.webp`: [Anime Landscape wallpaper, WallpaperSafari](https://wallpapersafari.com/w/tA5vpb), [source image](https://cdn.wallpapersafari.com/54/58/tA5vpb.png). This decorative illustration retains its original copyright and is not CC0; WallpaperSafari's upload listing does not establish original authorship. `tools/make_gym_scenery.py` preserves the wallpaper's full color, pairs it with a mirrored copy and extends the sky/ground to create a seamless 4096 × 2048 panorama. It is rendered at infinity so no picture edges appear beside the windows.
 - `textures/concrete-color.jpg`, `concrete-normal.jpg`: [Concrete Floor 03](https://polyhaven.com/a/concrete_floor_03), Poly Haven, 1K. The color map is desaturated and its contrast reduced for finished architectural concrete.
 - `textures/leather-*.webp`: [Fabric Leather 02](https://polyhaven.com/a/fabric_leather_02), Rob Tuytel / Poly Haven. 512 px diffuse, OpenGL normal and roughness. The diffuse map is neutralized and the roughness remapped for indoor upholstery.
 - `textures/plaster-*.webp`: [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall), Amal Kumar / Poly Haven. 512 px diffuse, OpenGL normal and roughness. Weathering contrast is reduced for an interior finish.
+
+- `textures/rubber-*.webp`: [Rubber Tiles](https://polyhaven.com/a/rubber_tiles), Amal Kumar / Poly Haven. The two-metre tile uses a lifted charcoal diffuse, OpenGL normal and roughness, repeated at physical scale.
+- `textures/oak-diff.webp`: [Oak Veneer 01](https://polyhaven.com/a/oak_veneer_01), Jenelle van Heerden / Poly Haven. The 768 px diffuse supplies the grain on the acoustic ceiling, slats and window sills.
+
+The strength stations use original curved tube, folded shroud, roller and upholstery geometry. Shape and mechanism references include the [Matrix chest-supported seated row](https://cpo.matrixfitness.com/products/strength/aura/matrix-aura-g3-s31-seated-row/), [Life Fitness dual adjustable pulley](https://www.lifefitness.com/en-us/catalog/strength-training/cable-machines-functional-trainers/life-fitness-dual-adjustable-pulley-2-1), and [Insignia leg extension](https://www.lifefitness.com/en-us/catalog/strength-training/selectorized/insignia-series-leg-extension).
 
 Poly Haven assets are [CC0](https://polyhaven.com/license), including redistribution and modification.
 
