@@ -24,7 +24,8 @@ PAGE = '''<!doctype html>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" as="image" media="(width <= 760px)" href="/assets/music/__ROOM__-room-mobile.webp">
 <link rel="preload" as="image" media="(width > 760px)" href="/assets/music/__ROOM__-room.webp">
-<link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/music/music.css?v=__ASSET_VERSION__">
+<link rel="stylesheet" href="/assets/music/music.css?v=__ASSET_VERSION__">
+<link rel="stylesheet" href="/assets/music/titles.css?v=__ASSET_VERSION__">
 <script src="/assets/music/music.js?v=__ASSET_VERSION__" defer></script></head>
 <body data-room="__ROOM__">
 <div class="room-background" aria-hidden="true"></div>
@@ -33,17 +34,22 @@ PAGE = '''<!doctype html>
 <button class="room-menu" type="button" aria-expanded="false" aria-controls="room-nav">听音室 ＋</button>
 <nav id="room-nav" aria-label="听音室"><a href="/music/classical/" data-nav="classical">古典</a><a href="/music/chinese/" data-nav="chinese">华语</a><a href="/music/western/" data-nav="western">欧美</a><a href="/music/japanese/" data-nav="japanese">日本</a><a href="/music/roaming/" data-nav="roaming">漫游</a></nav></header>
 <main id="main">
-<section class="entrance" aria-labelledby="entrance-title" __LANDING_HIDDEN__>
-<div class="entrance-copy"><p class="eyebrow">A PRIVATE COLLECTION OF SOUNDS</p><h1 id="entrance-title">给余音，<br>留一个房间。</h1><p>一些唱片，一些没有散去的时刻。<br>从一间听音室开始，慢慢听。</p><a class="text-link" href="/music/classical/">走进余音厅 <span>↗</span></a></div>
-<div class="room-doors"><a href="/music/classical/" class="door door-classical"><span>01 / CLASSICAL</span><h2>余音厅</h2><p>古典 · 在慢板里停留</p><b aria-hidden="true">↗</b></a><a href="/music/chinese/" class="door door-chinese"><span>02 / MANDARIN</span><h2>旧时光</h2><p>华语 · 唱回某个夏天</p><b aria-hidden="true">↗</b></a><a href="/music/western/" class="door door-western"><span>03 / AFTER HOURS</span><h2>午夜唱片店</h2><p>欧美 · 夜路还很长</p><b aria-hidden="true">↗</b></a><a href="/music/japanese/" class="door door-japanese"><span>04 / 深夜電波</span><h2>深夜电波</h2><p>日本 · 故事结束以后</p><b aria-hidden="true">↗</b></a><a href="/music/roaming/" class="door door-roaming"><span>05 / OPEN FREQUENCY</span><h2>漫游室</h2><p>其他 · 不必被归类</p><b aria-hidden="true">↗</b></a></div></section>
-<div class="listening-room" __ROOM_HIDDEN__>
-<section class="listening-scene" aria-labelledby="room-title"><div class="room-intro"><p class="eyebrow">__ENGLISH__ / INWT'S LISTENING ROOM</p><h1 id="room-title">__TITLE__<span>__TAGLINE__</span></h1></div>
-<div class="listening-desk"><div class="record-stage"><div class="sleeve" aria-hidden="true"><div class="sleeve-art"></div><span class="sleeve-name">INWT<br>SELECTED RECORDS</span></div><div class="vinyl" role="img" aria-label="黑胶唱片"><div class="record-label"><img class="record-cover" alt="" hidden><span class="record-brand">INWT<br>RECORDS</span><i></i></div></div><span class="record-caption">33⅓ RPM · TAKE YOUR TIME</span></div>
-<article class="record-story"><p class="eyebrow" id="selection-label">THE ROOM IS QUIET</p><h2 id="track-title">第一张唱片，还在路上。</h2><p id="track-credits" class="track-credits">在这里，收藏那些没有散去的余音。</p><div class="record-reading"><div id="track-information"></div><a id="note-essay-link" class="text-link note-essay-link" hidden>读完整听后记 ↗</a><div id="track-note"></div></div><div id="embedded-player" class="embedded-player" hidden><iframe id="netease-player" title="网易云音乐内嵌播放器" loading="lazy" referrerpolicy="no-referrer" allow="autoplay; encrypted-media" scrolling="no"></iframe><a id="listen-link" class="player-fallback" target="_blank" rel="noopener noreferrer" hidden>无法播放或需要会员？在网易云打开 ↗</a></div><span class="quiet-note">让音乐，发生在你想听的时候。</span></article></div></section>
-<section class="excerpt-section" hidden aria-labelledby="excerpt-title"><div class="excerpt-heading"><p class="eyebrow">A LINE TO KEEP</p><h2 id="excerpt-title">歌曲摘录</h2></div><div class="excerpt-display"><span class="excerpt-mark" aria-hidden="true">“</span><blockquote id="track-excerpt" aria-live="off"><span id="excerpt-original">留一小段喜欢的词句，放在唱片与听后记之间。</span><span id="excerpt-translation" hidden></span></blockquote></div><div class="excerpt-actions"><span id="excerpt-progress" class="excerpt-progress" aria-label="摘录第 1 句，共 1 句">01 / 01</span><div class="excerpt-controls" role="group" aria-label="切换歌词摘录"><button id="excerpt-prev" type="button" aria-label="上一句" disabled>←</button><button id="excerpt-next" type="button" aria-label="下一句" disabled>→</button></div></div><a class="shelf-anchor" href="#collection">翻阅唱片柜 <span>↓</span></a></section>
-<section id="collection" class="collection" aria-labelledby="collection-title"><div class="collection-heading"><div><p class="eyebrow">THE RECORD COLLECTION</p><h2 id="collection-title">唱片柜</h2></div><span id="track-count">等待第一张收藏</span></div><div id="tag-filters" aria-label="筛选标签" hidden></div><p id="collection-state" role="status">正在打开唱片柜…</p><div id="records" class="records"></div></section></div>
+__CONTENT__
 </main><footer class="room-footer"><a href="/music/">留声室</a><span>Collected with care, by Inwt.</span><a href="/index.html">返回小站 ↗</a></footer>
 </body></html>'''
+
+
+ENTRANCE = '''<section class="entrance" aria-labelledby="entrance-title">
+<div class="entrance-copy"><p class="eyebrow">A PRIVATE COLLECTION OF SOUNDS</p><h1 id="entrance-title">给余音，<br>留一个房间。</h1><p>一些唱片，一些没有散去的时刻。<br>从一间听音室开始，慢慢听。</p><a class="text-link" href="#rooms">选择听音室 <span aria-hidden="true">↓</span></a></div>
+<div class="room-doors" id="rooms" tabindex="-1"><a href="/music/classical/" class="door door-classical"><span>古典 / CLASSICAL</span><h2>余音厅</h2><b aria-hidden="true">↗</b></a><a href="/music/chinese/" class="door door-chinese"><span>华语 / MANDARIN</span><h2>旧时光</h2><b aria-hidden="true">↗</b></a><a href="/music/western/" class="door door-western"><span>欧美 / AFTER HOURS</span><h2>午夜唱片店</h2><b aria-hidden="true">↗</b></a><a href="/music/japanese/" class="door door-japanese"><span>日本 / 深夜電波</span><h2>深夜电波</h2><b aria-hidden="true">↗</b></a><a href="/music/roaming/" class="door door-roaming"><span>漫游 / OPEN FREQUENCY</span><h2>漫游室</h2><b aria-hidden="true">↗</b></a></div></section>'''
+
+ROOM = '''<div class="listening-room">
+<div class="room-exhibit"><section class="listening-scene" aria-labelledby="room-title"><div class="room-intro"><p class="eyebrow">__ENGLISH__ / INWT'S LISTENING ROOM</p><h1 id="room-title">__TITLE__<span>__TAGLINE__</span></h1></div>
+<div class="listening-desk"><div class="record-stage"><div class="sleeve" aria-hidden="true"><div class="sleeve-art"></div><span class="sleeve-name">INWT<br>SELECTED RECORDS</span></div><div class="vinyl" role="img" aria-label="黑胶唱片"><div class="record-label"><img class="record-cover" alt="" hidden><span class="record-brand">INWT<br>RECORDS</span><i></i></div></div><span class="record-caption">33⅓ RPM · TAKE YOUR TIME</span></div>
+<article class="record-story"><p class="eyebrow" id="selection-label">THE ROOM IS QUIET</p><h2 id="track-title">第一张唱片，还在路上。</h2><p id="track-credits" class="track-credits">在这里，收藏那些没有散去的余音。</p><div class="record-reading"><div id="track-information"></div><a id="note-essay-link" class="text-link note-essay-link" hidden>读完整听后记 ↗</a><div id="track-note"></div></div><div id="embedded-player" class="embedded-player" hidden><button type="button" id="open-player" class="open-player" aria-controls="netease-player"><span aria-hidden="true">▶</span> 打开内嵌播放器</button><iframe hidden id="netease-player" title="网易云音乐内嵌播放器" loading="lazy" referrerpolicy="no-referrer" allow="autoplay; encrypted-media" scrolling="no"></iframe><a id="listen-link" class="player-fallback" target="_blank" rel="noopener noreferrer" hidden>无法播放或需要会员？在网易云打开 ↗</a></div><span class="quiet-note">让音乐，发生在你想听的时候。</span></article></div></section>
+<section class="excerpt-section" hidden aria-labelledby="excerpt-title"><div class="excerpt-heading"><p class="eyebrow">A LINE TO KEEP</p><h2 id="excerpt-title">歌曲摘录</h2></div><div class="excerpt-display"><span class="excerpt-mark" aria-hidden="true">“</span><blockquote id="track-excerpt" aria-live="off"><span id="excerpt-original">留一小段喜欢的词句，放在唱片与听后记之间。</span><span id="excerpt-translation" hidden></span></blockquote></div><div class="excerpt-tools"><div class="excerpt-actions"><span id="excerpt-progress" class="excerpt-progress" aria-label="摘录第 1 句，共 1 句">01 / 01</span><div class="excerpt-controls" role="group" aria-label="切换歌词摘录"><button id="excerpt-prev" type="button" aria-label="上一句" disabled>←</button><button id="excerpt-next" type="button" aria-label="下一句" disabled>→</button></div></div><a class="shelf-anchor" href="#collection">翻阅唱片柜 <span>↓</span></a></div></section>
+</div>
+<section id="collection" class="collection" aria-labelledby="collection-title"><div class="collection-heading"><div><p class="eyebrow">THE RECORD COLLECTION</p><h2 id="collection-title">唱片柜</h2></div><span id="track-count" role="status">等待第一张收藏</span></div><label class="collection-search" hidden><span>查找唱片</span><input id="record-search" type="search" placeholder="曲名、音乐人或专辑" autocomplete="off" aria-controls="records"></label><div id="tag-filters" aria-label="筛选标签" hidden></div><p id="collection-state" role="status">正在打开唱片柜…</p><div id="records" class="records"></div></section></div>'''
 
 
 @contextmanager
@@ -66,14 +72,14 @@ def read_catalog(root):
     directory = Path(root) / 'music'
     catalog = directory / 'collection.json'
     legacy = directory / 'library.json'
-    raw = catalog.read_bytes() if catalog.exists() else b''
+    has_catalog = catalog.exists()
+    data = json.loads(catalog.read_bytes()) if has_catalog else {'version': 1, 'tracks': []}
     if legacy.exists():
-        old = legacy.read_bytes()
-        if raw and json.loads(old) != json.loads(raw):
+        old = json.loads(legacy.read_bytes())
+        if has_catalog and old != data:
             raise ValueError('两份旧曲库内容不同，请先核对 library.json 与 collection.json。两份文件都已保留。')
-        raw = old
-    data = json.loads(raw) if raw else {'version': 1, 'tracks': []}
-    if data.get('version', 1) != 1 or not isinstance(data.get('tracks'), list):
+        data = old
+    if not isinstance(data, dict) or data.get('version', 1) != 1 or not isinstance(data.get('tracks'), list):
         raise ValueError('无法读取这个版本的曲库。')
     return data
 
@@ -116,25 +122,16 @@ def publish_music(root, data):
 def render_pages(root, data):
     asset_bytes = b''.join(
         (root / 'assets/music' / name).read_bytes()
-        for name in ('music.css', 'music.js')
+        for name in ('music.css', 'music.js', 'titles.css')
         if (root / 'assets/music' / name).is_file()
     )
     asset_version = hashlib.sha256(asset_bytes).hexdigest()[:12]
     pages = {}
-    before, body = PAGE.split('<main id="main">')
-    entrance, rooms = body.split('<div class="listening-room" __ROOM_HIDDEN__>')
-    room_body, after = rooms.split('</main>')
     for room in ['entrance', *ROOMS]:
-        title, genre, english, tagline = ROOMS.get(room, ('留声室', '', '', ''))
-        if room == 'entrance':
-            section = entrance
-        else:
-            section = '<div class="listening-room">' + room_body
-        html = before + '<main id="main">' + section + '</main>' + after
+        title, _, english, tagline = ROOMS.get(room, ('留声室', '', '', ''))
+        html = PAGE.replace('__CONTENT__', ENTRANCE if room == 'entrance' else ROOM)
         for key, value in {'TITLE': title, 'ROOM': room, 'ENGLISH': english, 'TAGLINE': tagline,
                            'PATH': '' if room == 'entrance' else room + '/',
-                           'LANDING_HIDDEN': '' if room == 'entrance' else 'hidden',
-                           'ROOM_HIDDEN': 'hidden' if room == 'entrance' else '',
                            'BACK_URL': '/index.html' if room == 'entrance' else '/music/',
                            'BACK_ARIA': '返回小站首页' if room == 'entrance' else '返回留声室',
                            'BACK_LABEL': 'INWT' if room == 'entrance' else '留声室',

@@ -229,7 +229,7 @@ class Handler(SimpleHTTPRequestHandler):
         parsed = urlparse(self.path)
         if parsed.path == '/music-edit':
             assets = Path(ROOT) / 'assets/music'
-            version = hashlib.sha256((assets/'editor.css').read_bytes() + (assets/'editor.js').read_bytes()).hexdigest()[:12]
+            version = hashlib.sha256((assets/'editor.css').read_bytes() + (assets/'editor.js').read_bytes() + (assets/'titles.css').read_bytes()).hexdigest()[:12]
             page = (Path(ROOT)/'tools/music-editor.html').read_text(encoding='utf-8').replace('__EDITOR_ASSET_VERSION__', version)
             self._send(200, page, 'text/html; charset=utf-8')
             return

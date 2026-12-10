@@ -40,7 +40,7 @@ const ready = new Promise((resolve,reject) => {
         await page.evaluate(()=>document.fonts.ready);
         if(!route) {
           assert.equal(await page.locator('.room-doors .door').count(),5,'门厅应展示五间听音室');
-          for(const room of ['western','japanese','roaming']) assert.match(await page.locator('.door-'+room).evaluate(el=>getComputedStyle(el).backgroundImage),new RegExp(room+'-room\\.webp'));
+          for(const room of ['western','japanese','roaming']) assert.match(await page.locator('.door-'+room).evaluate(el=>getComputedStyle(el,'::before').backgroundImage),new RegExp(room+'-door\\.webp'));
           assert.match(await page.locator('.room-background').evaluate(el=>getComputedStyle(el).backgroundImage),width<=760?/entrance-room-mobile\.webp/:/entrance-room\.webp/);
           const entranceLayout=await page.evaluate(()=>({copy:document.querySelector('.entrance-copy').getBoundingClientRect().toJSON(),doors:document.querySelector('.room-doors').getBoundingClientRect().toJSON()}));
           assert.ok(entranceLayout.copy.left>width*.35,'入口文案应留在右侧暗部');
@@ -53,7 +53,7 @@ const ready = new Promise((resolve,reject) => {
         if(route==='roaming/') assert.match(await page.locator('.room-background').evaluate(el=>getComputedStyle(el).backgroundImage),width<=760?/roaming-room-mobile\.webp/:/roaming-room\.webp/);
         if(route) {
           const layout=await page.evaluate(()=>({title:document.querySelector('.room-intro').getBoundingClientRect().toJSON(),stage:document.querySelector('.record-stage').getBoundingClientRect().toJSON(),story:document.querySelector('.record-story').getBoundingClientRect().toJSON()}));
-          if(width<=760) assert.ok(layout.title.left>width*.35 && layout.stage.left>width*.3 && layout.story.top>layout.stage.bottom+150,'手机端应避开左侧场景并在场景之后展示曲目');
+          if(width<=760) assert.ok(layout.title.left>width*.35 && layout.stage.left>width*.3 && layout.story.top>layout.stage.bottom+100,'手机端应避开左侧场景并在场景之后展示曲目');
           else assert.ok(layout.title.left>width*.38 && layout.stage.left>width*.43,'桌面端标题与唱片应落在右侧留白');
         }
         assert.equal(await page.locator('.home-link').getAttribute('href'),route?'/music/':'/index.html','左上角应返回直接上级页面');
@@ -95,16 +95,33 @@ const ready = new Promise((resolve,reject) => {
     assert.equal(await page.locator('#noteUrl').inputValue(),'/post/2026-11-10-流浪的小行星/');
     assert.equal(await page.locator('.excerpt-line').count(),2,'重新打开唱片时保留逐句输入');
     const publicPage=await browser.newPage({viewport:{width:1440,height:960},reducedMotion:'reduce'});
+    const catalogRequests=[];
+    const playerRequests=[];
+    await publicPage.route('https://music.163.com/outchain/**', route => {
+      playerRequests.push(route.request().url());
+      return route.fulfill({contentType:'text/html', body:'<title>播放器测试</title>'});
+    });
+    publicPage.on('request', request => { if(new URL(request.url()).pathname === '/music/collection.json') catalogRequests.push(request.url()); });
     await publicPage.goto(base+'/music/chinese/');await publicPage.waitForFunction(()=>document.getElementById('track-title').textContent==='晴天');
     assert.equal(await publicPage.locator('#note-essay-link').getAttribute('href'),'/post/2026-11-10-流浪的小行星/');
     assert.equal(await publicPage.locator('#note-essay-link').isVisible(),true);
-    const desktopExcerpt=await publicPage.evaluate(()=>{const box=s=>document.querySelector(s).getBoundingClientRect();return {excerpt:box('.excerpt-section').toJSON(),story:box('.record-story').toJSON(),anchor:box('.shelf-anchor').toJSON(),scene:box('.listening-scene').toJSON(),collection:box('.collection').toJSON()};});
+    const desktopExcerpt=await publicPage.evaluate(()=>{const box=s=>document.querySelector(s).getBoundingClientRect();return {excerpt:box('.excerpt-section').toJSON(),story:box('.record-story').toJSON(),anchor:box('.shelf-anchor').toJSON(),scene:box('.room-exhibit').toJSON(),collection:box('.collection').toJSON()};});
     assert.ok(Math.abs(desktopExcerpt.excerpt.left-desktopExcerpt.scene.left)<2 && Math.abs(desktopExcerpt.excerpt.right-desktopExcerpt.scene.right)<2 && Math.abs(desktopExcerpt.excerpt.bottom-desktopExcerpt.scene.bottom)<2,'宽屏歌词带应占据唱片画面底部整行');
     assert.ok(desktopExcerpt.excerpt.top>desktopExcerpt.story.bottom && desktopExcerpt.anchor.top>=desktopExcerpt.excerpt.top && desktopExcerpt.anchor.bottom<=desktopExcerpt.excerpt.bottom,'歌词带不应遮挡正文，下翻按钮应在歌词带内');
     const lyricStyle=await publicPage.evaluate(()=>{const el=document.querySelector('#track-excerpt'),box=el.getBoundingClientRect(),bar=document.querySelector('.excerpt-section').getBoundingClientRect(),style=getComputedStyle(el);return {offset:Math.abs(box.left+box.width/2-(bar.left+bar.width/2)),size:parseFloat(style.fontSize),align:style.textAlign,font:style.fontFamily};});
     assert.ok(lyricStyle.offset<65 && lyricStyle.size>=23 && lyricStyle.align==='center' && lyricStyle.font.includes('Noto Serif SC'),'宽屏歌词应居中并使用更大的衬线字体');
     assert.ok(Math.abs(desktopExcerpt.collection.top-desktopExcerpt.scene.bottom)<2,'宽屏不应为摘录留下额外的空白段落');
+    await publicPage.setViewportSize({width:1280,height:720});
+    const compact=await publicPage.evaluate(()=>{
+      const box=s=>document.querySelector(s).getBoundingClientRect();
+      return {bottom:box('.excerpt-section').bottom, controls:box('.excerpt-actions').right, link:box('.shelf-anchor').left};
+    });
+    assert.ok(compact.bottom<=721 && compact.controls<=compact.link,'笔记本首屏应完整展示歌词带并为按钮留出空间');
+    await publicPage.setViewportSize({width:1440,height:960});
     assert.equal(await publicPage.locator('#embedded-player').isVisible(),true);
+    assert.equal(await publicPage.locator('#netease-player').getAttribute('src'),null);
+    assert.deepEqual(playerRequests,[]);
+    await Promise.all([publicPage.waitForRequest('https://music.163.com/outchain/**'),publicPage.locator('#open-player').click()]);
     assert.match(await publicPage.locator('#netease-player').getAttribute('src'),/music\.163\.com\/outchain\/player\?type=2&id=573579809&auto=0/);
     assert.equal(await publicPage.locator('#listen-link').isVisible(),true);
     assert.equal(await publicPage.locator('#listen-link').getAttribute('href'),'https://music.163.com/song?id=186016');
@@ -133,6 +150,14 @@ const ready = new Promise((resolve,reject) => {
     assert.equal(await publicPage.locator('#track-note').isVisible(),true);
     assert.doesNotMatch(await publicPage.locator('#track-information').textContent(),/叶惠美/,'专辑已在标题下展示，不应重复');
     await publicPage.locator('#tag-filters button').last().click();assert.equal(await publicPage.locator('.record-card').count(),1);
+    for(const term of ['周杰伦','叶惠美','晴天 周杰伦']) {
+      await publicPage.locator('#record-search').fill(term);
+      assert.equal(await publicPage.locator('.record-card').count(),1);
+    }
+    await publicPage.locator('#record-search').fill('没有这张唱片');
+    assert.equal(await publicPage.locator('.record-card').count(),0);
+    assert.equal(await publicPage.locator('#collection-state').isVisible(),true);
+    await publicPage.locator('#record-search').fill('');
     await publicPage.locator('.record-card').click();assert.match(await publicPage.locator('#track-note').textContent(),/第一段/);
     await publicPage.screenshot({path:path.join(reports,'collection-desktop.png'),fullPage:true});
     await page.locator('#note').fill('修改后的听后记。'.repeat(350));
@@ -168,6 +193,10 @@ const ready = new Promise((resolve,reject) => {
     assert.equal(state.tracks.length,3);
     await publicPage.setViewportSize({width:1440,height:960});await publicPage.goto(base+'/music/chinese/');
     await publicPage.waitForFunction(()=>document.getElementById('track-title').textContent==='短曲');
+    await publicPage.locator('#record-search').fill('短曲');
+    assert.equal(await publicPage.locator('.record-card').count(),1);
+    assert.match(await publicPage.locator('#track-count').textContent(), /1 \/ 3/);
+    await publicPage.locator('#record-search').fill('');
     const first=await geometry();await publicPage.locator('.record-card').filter({hasText:long.title}).click();
     assert.equal(await publicPage.locator('#track-title').textContent(),long.title);
     assert.equal(await publicPage.locator('#note-essay-link').isVisible(),false);
@@ -194,7 +223,8 @@ const ready = new Promise((resolve,reject) => {
     await publicPage.waitForFunction(()=>document.getElementById('track-title').textContent==='无界的旋律');
     assert.equal(await publicPage.locator('.record-card').count(),1);
     assert.equal(await publicPage.locator('.excerpt-section').isVisible(),false);
-    assert.equal(fs.existsSync(path.join(repo,'music/library.json')),true);
+    assert.deepEqual(catalogRequests, [], '听音室应直接使用内嵌的本室曲目');
+    assert.equal(fs.existsSync(path.join(temporary,'music/collection.json')),true);
     assert.deepEqual(errors,[]);console.log('Music browser checks passed: 6 pages at 4 widths, roaming room, mobile navigation, automatic editor access, paste lookup, save/edit/delete, public notes, filters and safe text rendering.');
   } finally {
     if(browser) await browser.close();

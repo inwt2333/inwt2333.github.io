@@ -11,6 +11,8 @@
   document.querySelector(`[data-nav="${room}"]`)?.setAttribute('aria-current', 'page');
   if (room === 'entrance') return;
   let tracks = [], selected = null, tag = '';
+  const search = $('record-search');
+  const normalize = text => text.normalize('NFKC').toLocaleLowerCase().trim();
   const safeCover = value => {
     try { const u = new URL(value); return u.protocol === 'https:' && u.hostname.endsWith('.music.126.net') ? u.href : ''; } catch { return ''; }
   };
@@ -76,6 +78,14 @@
     excerptVisible = entries[0].isIntersecting;
     startExcerptTimer();
   }).observe(excerptSection);
+  const player = $('netease-player');
+  const openPlayer = $('open-player');
+  openPlayer?.addEventListener('click', () => {
+    player.src = openPlayer.dataset.source;
+    player.hidden = false;
+    openPlayer.hidden = true;
+    player.focus();
+  });
   function select(track, scroll = false) {
     selected = track;
     $('selection-label').textContent = track.featured ? 'SELECTED BY INWT' : 'FROM THE COLLECTION';
@@ -106,11 +116,16 @@
     label.hidden = !cover;
     document.querySelector('.record-brand').hidden = !!cover;
     label.referrerPolicy = 'no-referrer';
-    label.onerror = () => { label.hidden = true; document.querySelector('.record-brand').hidden = false; };
+    label.onerror = () => {
+      label.hidden = true;
+      document.querySelector('.record-brand').hidden = false;
+      document.querySelector('.sleeve-art').style.backgroundImage = '';
+      document.querySelector('.sleeve-name').hidden = false;
+    };
     if (cover) label.src = cover; else label.removeAttribute('src');
     document.querySelector('.sleeve-art').style.backgroundImage = cover ? `url("${cover.replaceAll('"', '%22')}")` : '';
     document.querySelector('.sleeve-name').hidden = !!cover;
-    const link = $('listen-link'), player = $('netease-player'), shell = $('embedded-player');
+    const link = $('listen-link'), shell = $('embedded-player');
     link.hidden = true; link.removeAttribute('href'); shell.hidden = true;
     link.textContent = '无法播放或需要会员？在网易云打开 ↗';
     let originalId = /^[1-9][0-9]{0,15}$/.test(String(track.sourceId || '')) ? String(track.sourceId) : '';
@@ -125,13 +140,25 @@
     const songId = alternateId || originalId;
     if (songId) {
       const source = 'https://music.163.com/outchain/player?type=2&id=' + songId + '&auto=0&height=66';
-      player.hidden = false; shell.hidden = false;
-      if (player.src !== source) player.src = source;
+      shell.hidden = false;
+      if (openPlayer) {
+        if (player.getAttribute('src') !== source) player.removeAttribute('src');
+        player.hidden = !player.hasAttribute('src');
+        openPlayer.hidden = !player.hidden;
+        openPlayer.dataset.source = source;
+      } else {
+        player.hidden = false;
+        if (player.src !== source) player.src = source;
+      }
       link.href = 'https://music.163.com/song?id=' + (originalId || songId);
       if (alternateId && originalId && alternateId !== originalId) link.textContent = '内嵌播放为同曲另一发行版 · 查看原收藏 ↗';
       link.hidden = false;
     } else {
       player.hidden = true;
+      if (openPlayer) {
+        openPlayer.hidden = true;
+        delete openPlayer.dataset.source;
+      }
       player.removeAttribute('src'); // Stop the previous song when this record has no embeddable source.
     }
     document.querySelector('.quiet-note').hidden = !shell.hidden;
@@ -142,19 +169,29 @@
     if (scroll) {
       $('track-title').tabIndex = -1;
       $('track-title').focus({preventScroll: true});
-      document.querySelector('.listening-scene').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+      const destination = matchMedia('(max-width: 760px)').matches ? '.record-story' : '.listening-scene';
+      document.querySelector(destination).scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
     }
   }
   function renderRecords() {
     $('records').replaceChildren();
-    const visible = tracks.filter(t => !tag || (t.tags || []).includes(tag));
+    const terms = normalize(search?.value || '').split(/\s+/).filter(Boolean);
+    const visible = tracks.filter(track => {
+      if (tag && !track.tags?.includes(tag)) return false;
+      const description = normalize([track.title, track.artist, track.album, track.composer, track.performers].filter(Boolean).join(' '));
+      return terms.every(term => description.includes(term));
+    });
+    $('track-count').textContent = !tracks.length ? '等待第一张收藏' :
+      terms.length || tag ? `找到 ${visible.length} / ${tracks.length} 张` : `${tracks.length} 张收藏`;
     for (const track of visible) {
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'record-card'; button.dataset.id = track.id;
       button.setAttribute('aria-pressed', String(selected?.id === track.id));
       const art = document.createElement('div'); art.className = 'album-art';
+      const label = document.createElement('span');
+      label.textContent = 'INWT / RECORDS'; label.setAttribute('aria-hidden', 'true');
+      art.append(label);
       if (safeCover(track.cover)) art.append(image(track.cover, ''));
-      else { const label = document.createElement('span'); label.textContent = 'INWT / RECORDS'; art.append(label); }
       const title = document.createElement('strong'); title.textContent = track.title;
       const credits = document.createElement('small'); credits.textContent = track.artist || track.album || '私人收藏';
       button.append(art, title, credits);
@@ -162,27 +199,36 @@
       $('records').append(button);
     }
     $('collection-state').hidden = visible.length > 0;
-    $('collection-state').textContent = tracks.length ? '这个标签下暂时没有唱片。' : '唱片柜还空着。下一段余音，会从这里开始。';
+    $('collection-state').textContent = tracks.length ? '没有找到唱片，可以换个关键词或标签。' : '唱片柜还空着。下一段余音，会从这里开始。';
   }
+  search?.addEventListener('input', renderRecords);
   function filters() {
     const tags = [...new Set(tracks.flatMap(t => t.tags || []))];
     const container = $('tag-filters'); container.replaceChildren(); container.hidden = tags.length === 0;
     for (const value of ['', ...tags]) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = value || '全部';
       b.setAttribute('aria-pressed', String(tag === value));
-      b.addEventListener('click', () => { tag = value; filters(); renderRecords(); });
+      b.addEventListener('click', () => {
+        tag = value;
+        for (const choice of container.children) choice.setAttribute('aria-pressed', String(choice === b));
+        renderRecords();
+      });
       container.append(b);
     }
   }
   async function load() {
     $('collection-state').hidden = false; $('collection-state').textContent = '正在打开唱片柜…';
     try {
-      const response = await fetch('/music/collection.json', {cache: 'no-store'});
-      if (!response.ok) throw new Error('load');
-      const data = await response.json();
-      if (!Array.isArray(data.tracks)) throw new Error('format');
-      tracks = data.tracks.filter(t => t.room === room);
-      $('track-count').textContent = tracks.length ? `${String(tracks.length).padStart(2, '0')} 张收藏` : '等待第一张收藏';
+      const embedded = $('room-records');
+      if (embedded) {
+        tracks = JSON.parse(embedded.textContent);
+      } else {
+        const response = await fetch('/music/collection.json');
+        if (!response.ok) throw new Error('load');
+        tracks = (await response.json()).tracks.filter(t => t.room === room);
+      }
+      if (!Array.isArray(tracks)) throw new Error('format');
+      if (search) search.closest('label').hidden = !tracks.length;
       if (tracks.length) {
         const requested = new URL(location.href).searchParams.get('track');
         select(tracks.find(t => t.id === requested) || tracks.find(t => t.featured) || tracks[0]);

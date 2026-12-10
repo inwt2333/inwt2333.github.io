@@ -1,0 +1,84 @@
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('./fonts/cormorant-garamond.woff2') format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Serif Text';
+  src: url('./fonts/dm-serif-text.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Sans';
+  src: url('./fonts/dm-sans.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Room Noto Sans';
+  src: url('./fonts/noto-sans-sc-titles.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Room WenKai';
+  src: url('./fonts/wenkai-titles.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Room WenKai Extended';
+  src: local('LXGW WenKai'), url('./fonts/wenkai-common.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Room Maru';
+  src: url('./fonts/zen-maru-titles.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Room Maru Extended';
+  src: local('Zen Maru Gothic Medium'), url('./fonts/zen-maru-common.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+:root {
+  --title-kai: 'Room WenKai', 'Room WenKai Extended', 'Kaiti SC', KaiTi, serif;
+  --title-font: var(--title-kai);
+  --title-weight: 400;
+  --title-spacing: .012em;
+}
+[data-room=classical] {
+  --title-font: 'Cormorant Garamond', var(--title-kai);
+  --title-weight: 600;
+  --title-spacing: 0em;
+}
+[data-room=chinese] {
+  --title-spacing: .045em;
+}
+[data-room=western] {
+  --title-font: 'DM Serif Text', var(--title-kai);
+  --title-spacing: -.012em;
+}
+[data-room=japanese] {
+  --title-font: 'Room Maru', 'Room Maru Extended', 'Hiragino Maru Gothic ProN', 'Yu Gothic', 'Microsoft YaHei', sans-serif;
+  --title-weight: 500;
+  --title-spacing: .025em;
+}
+[data-room=roaming] {
+  --title-font: 'DM Sans', 'Room Noto Sans', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC', sans-serif;
+  --title-weight: 500;
+  --title-spacing: 0em;
+}
+#track-title, .record-card strong, #preview-title {
+  font-family: var(--title-font);
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-spacing);
+  font-synthesis: none;
+  font-kerning: normal;
+  text-wrap: balance;
+}
