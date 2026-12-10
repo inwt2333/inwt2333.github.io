@@ -11,6 +11,12 @@ import build
 
 
 class BookMetadataTest(unittest.TestCase):
+    def test_date_sort_key_rejects_invalid_calendar_dates(self):
+        self.assertEqual(build._date_key('2026-02-28'), '2026-02-28')
+        self.assertEqual(build._date_key('2024-02-29 legacy'), '2024-02-29')
+        self.assertEqual(build._date_key('2026-02-30'), '0000-00-00')
+        self.assertEqual(build._date_key('Unknown'), '0000-00-00')
+
     def test_optional_book_fields_are_unquoted_and_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

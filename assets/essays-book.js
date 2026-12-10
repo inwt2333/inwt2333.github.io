@@ -14,6 +14,7 @@
     var touchStart = 0;
     var touchY = 0;
     var loadVersion = 0;
+    var markdownPromise;
     var currentRoot = null;
     var resizeTimer;
     var scrollPosition = 0;
@@ -41,6 +42,24 @@
             var url = new URL(value, location.href);
             return /^(https?:)$/.test(url.protocol) ? url.href : '';
         } catch (_) { return ''; }
+    }
+
+    function loadMarkdown() {
+        if (window.marked && window.marked.parse) return Promise.resolve();
+        if (!markdownPromise) {
+            markdownPromise = new Promise(function (resolve, reject) {
+                var script = document.createElement('script');
+                script.src = 'assets/vendor/marked.min.js';
+                script.onload = resolve;
+                script.onerror = function () {
+                    markdownPromise = null;
+                    script.remove();
+                    reject(new Error('markdown'));
+                };
+                document.head.appendChild(script);
+            });
+        }
+        return markdownPromise;
     }
 
     function esc(value) {
@@ -102,22 +121,13 @@
     function makeBook(post, index) {
         var year = (post.date || '').slice(0, 4) || '—';
         var palette = paletteFor(post, index);
-        var motif = motifFor(post);
-        var height = 195 + (hash(post.title || '') % 42);
-        var width = 106 + (hash((post.title || '') + 'w') % 19);
-        var tilt = (hash((post.title || '') + 't') % 7) - 3;
         var button = document.createElement('button');
         button.type = 'button';
         button.className = 'book';
         button.setAttribute('aria-label', '打开《' + post.title + '》');
-        button.style.cssText = '--accent:' + palette[0] + ';--h:' + height + 'px;--w:' + width + 'px;--tilt:' + tilt + 'deg;';
-        button.innerHTML = '<span class="book-pages"></span><span class="book-cover"><span class="book-spine"></span><span class="spine-label">' + esc(year + ' · ' + post.title) + '</span><span class="book-art">' + coverArt(post, false) + '</span><span class="book-label"><strong>' + esc(post.title) + '</strong><small>VOL. ' + String(index + 1).padStart(2, '0') + ' / ' + esc(year) + '</small></span></span><span class="book-tag">' + esc(year) + '</span>';
-        function preview() {
-            var target = button.closest('.year-section').querySelector('.shelf-preview');
-            target.innerHTML = '<strong>' + esc(post.title) + '</strong>' + esc(post.summary || '');
-        }
-        button.addEventListener('mouseenter', preview);
-        button.addEventListener('focus', preview);
+        button.dataset.search = [year, post.title, post.summary || ''].join(' ').toLocaleLowerCase();
+        button.style.setProperty('--accent', palette[0]);
+        button.innerHTML = '<span class="book-cover"><span class="cover-index mono">INWT / ' + String(index + 1).padStart(2, '0') + '</span><span class="book-art">' + coverArt(post, false) + '</span><strong class="cover-title">' + esc(post.title) + '</strong><span class="cover-footer mono"><span>ESSAY</span><time>' + esc((post.date || '').slice(0, 7)) + '</time></span></span><span class="book-details"><time class="book-date mono">' + esc(post.date || '') + '</time><span class="book-summary">' + esc(post.summary || '') + '</span><span class="book-open-label">打开阅读 <span aria-hidden="true">↗</span></span></span>';
         button.addEventListener('click', function () { openBook(index, button); });
         return button;
     }
@@ -132,7 +142,7 @@
         Object.keys(groups).sort(function (a, b) { return b.localeCompare(a); }).forEach(function (year) {
             var heading = document.createElement('div');
             heading.className = 'shelf-year';
-            heading.innerHTML = '<strong>' + esc(year) + '</strong><span>' + groups[year].length + ' 册</span>';
+            heading.innerHTML = '<span class="year-label mono">YEAR</span><strong>' + esc(year) + '</strong><span>' + String(groups[year].length).padStart(2, '0') + ' 篇</span>';
             var section = document.createElement('section');
             section.className = 'year-section';
             section.setAttribute('aria-label', year + ' 年随笔');
@@ -141,34 +151,33 @@
             groups[year].forEach(function (item) { shelves.appendChild(makeBook(item.post, item.index)); });
             section.appendChild(heading);
             section.appendChild(shelves);
-            var preview = document.createElement('p');
-            preview.className = 'shelf-preview';
-            section.appendChild(preview);
             entries.appendChild(section);
         });
-        layoutShelves();
         document.getElementById('essay-count').textContent = essays.length + ' 册藏书 · ' + Object.keys(groups).length + ' 个年份';
+        document.getElementById('hero-count').textContent = String(essays.length).padStart(2, '0');
+        document.querySelector('.shelf-search').hidden = false;
     }
 
-    function layoutShelves() {
-        entries.querySelectorAll('.year-shelves').forEach(function (container) {
-            var books = Array.from(container.querySelectorAll('.book'));
-            var columns = Math.max(1, Math.floor((container.clientWidth - 24) / (window.innerWidth <= 600 ? 94 : 130)));
-            var oldColumns = Number(container.dataset.columns);
-            if (oldColumns === columns) return;
-            var focused = document.activeElement;
-            container.dataset.columns = columns;
-            var fragment = document.createDocumentFragment();
-            for (var i = 0; i < books.length; i += columns) {
-                var shelf = document.createElement('div');
-                shelf.className = 'shelf';
-                shelf.style.setProperty('--columns', columns);
-                books.slice(i, i + columns).forEach(function (book) { shelf.appendChild(book); });
-                fragment.appendChild(shelf);
-            }
-            container.replaceChildren(fragment);
-            if (books.includes(focused)) focused.focus({preventScroll:true});
+    document.getElementById('essay-search').addEventListener('input', function (event) {
+        var query = event.target.value.trim().toLocaleLowerCase();
+        var visible = 0;
+        entries.querySelectorAll('.year-section').forEach(function (section) {
+            var sectionVisible = 0;
+            section.querySelectorAll('.book').forEach(function (book) {
+                var matches = !query || book.dataset.search.indexOf(query) !== -1;
+                book.hidden = !matches;
+                if (matches) { visible++; sectionVisible++; }
+            });
+            section.hidden = sectionVisible === 0;
         });
+        document.getElementById('search-empty').hidden = !query || visible > 0;
+        document.getElementById('essay-count').textContent = query
+            ? '找到 ' + visible + ' 册随笔'
+            : essays.length + ' 册藏书 · ' + entries.querySelectorAll('.year-section').length + ' 个年份';
+    });
+
+    function layoutShelves() {
+        return;
     }
 
     function pageMarkup(page) {
@@ -314,7 +323,10 @@
         document.getElementById('reader-close').focus();
         var url = post.url || ('posts/' + encodeURIComponent(post.file));
         fetch(url).then(function (response) { if (!response.ok) throw new Error('load'); return response.text(); }).then(async function (html) {
-            if (!post.url) html = '<div class="markdown-body">' + marked.parse(html.replace(/^---[\s\S]*?---\s*/, '')) + '</div>';
+            if (!post.url) {
+                await loadMarkdown();
+                html = '<div class="markdown-body">' + window.marked.parse(html.replace(/^---[\s\S]*?---\s*/, '')) + '</div>';
+            }
             var doc = new DOMParser().parseFromString(html, 'text/html');
             var content = doc.querySelector('.markdown-body') || doc.querySelector('#content');
             if (!content) throw new Error('content');

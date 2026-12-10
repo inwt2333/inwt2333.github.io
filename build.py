@@ -59,9 +59,14 @@ def parse_front_matter(content):
 
 
 def _date_key(date_str):
-    """'2026-07-10 ...' -> '2026-07-10'；无法解析的旧日期排到最后"""
+    """Return a validated ISO date key; legacy or invalid dates sort last."""
     m = re.match(r'(\d{4}-\d{2}-\d{2})', str(date_str or ''))
-    return m.group(1) if m else '0000-00-00'
+    if not m:
+        return '0000-00-00'
+    try:
+        return datetime.strptime(m.group(1), '%Y-%m-%d').strftime('%Y-%m-%d')
+    except ValueError:
+        return '0000-00-00'
 
 
 def _md_available():

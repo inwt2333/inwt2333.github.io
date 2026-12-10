@@ -7,8 +7,12 @@
 
 western-room.webp 与 western-room-mobile.webp：用户于 2026-11-06 提供的欧美桌面端与手机端背景，分别为 1672 × 941、941 × 1672；由原 PNG 压缩为 WebP。
 
-japanese-room.webp：用户于 2026-11-06 提供的日本桌面端背景，1672 × 941；由原 PNG 压缩为 WebP。手机端暂用这张图的响应式裁切，等待专用竖图。
+japanese-room.webp：用户于 2026-11-06 提供的日本桌面端背景，1672 × 941；由原 PNG 压缩为 WebP。
 
-漫游馆当前使用 CSS 光影背景。后续可替换对应背景规则，不影响收藏数据与编辑器。
+japanese-room-mobile.webp：用户于 2026-11-12 提供的日本手机端背景，941 × 1672；由原 PNG 压缩为 WebP。
+
+roaming-room.webp 与 roaming-room-mobile.webp：用户于 2026-11-12 提供的漫游室桌面端与手机端背景，分别为 1672 × 941、941 × 1672；由原 PNG 压缩为 WebP。
+
+entrance-room.webp 与 entrance-room-mobile.webp：用户提供的留声室入口桌面端与手机端背景，分别为 1672 × 941、941 × 1672；由原 PNG 压缩为 WebP。网页文字与房间卡片安排在场景的暗部，保留左侧唱片架、灯光与走廊。
 
 唱片、封套与标签由 CSS 绘制。专辑封面来自用户添加歌曲时网易云音乐返回的原始图片地址，按需加载，失败时显示素色封套。

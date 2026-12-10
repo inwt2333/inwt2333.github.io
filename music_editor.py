@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, unquote, urlencode
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import URLError
 
-from music_build import ROOMS, atomic_write, build_music
+from music_build import ROOMS, library_lock, publish_music, read_catalog
 
 
 class EditConflict(ValueError):
@@ -79,11 +79,14 @@ def recognize(text):
         raise ValueError('暂时无法获取网易云信息，请稍后重试，或先手工填写。') from error
 
 
+def editor_state(catalog):
+    raw = json.dumps(catalog, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
+    return {'revision': hashlib.sha256(raw).hexdigest(), 'tracks': catalog['tracks']}
+
+
 def read_state(root):
-    source = Path(root) / 'music/library.json'
-    raw = source.read_bytes() if source.exists() else b''
-    return {'revision': hashlib.sha256(raw).hexdigest(),
-            'tracks': json.loads(raw).get('tracks', []) if raw else []}
+    with library_lock(root):
+        return editor_state(read_catalog(root))
 
 
 TEXT_FIELDS = {'title': 300, 'artist': 500, 'album': 500, 'note': 12000, 'composer': 300,
@@ -163,10 +166,16 @@ def save_edit(root, payload):
     root = Path(root)
     if not isinstance(payload, dict):
         raise ValueError('保存内容格式不正确。')
-    state = read_state(root)
-    if payload.get('revision') != state['revision']:
-        raise EditConflict('唱片柜已在另一个页面修改。请保留当前输入，重新加载后再保存。')
-    tracks = state['tracks']
+    with library_lock(root):
+        catalog = read_catalog(root)
+        if payload.get('revision') != editor_state(catalog)['revision']:
+            raise EditConflict('唱片柜已在另一个页面修改。请保留当前输入，重新加载后再保存。')
+        catalog['tracks'] = edit_tracks(catalog['tracks'], payload)
+        publish_music(root, catalog)
+        return editor_state(catalog)
+
+
+def edit_tracks(tracks, payload):
     action = payload.get('action', 'save')
     identifier = payload.get('id')
     existing = next((t for t in tracks if t['id'] == identifier), None)
@@ -177,7 +186,9 @@ def save_edit(root, payload):
     elif action == 'save':
         if identifier and existing is None:
             raise ValueError('这张唱片已经不存在，请重新加载。')
-        item = validate_track(payload.get('track'))
+        changes = validate_track(payload.get('track'))
+        item = {**(existing or {}), **changes}
+        item.pop('excerpt', None)
         duplicate = next((t for t in tracks if item['sourceId'] and t.get('sourceId') == item['sourceId'] and t['id'] != identifier), None)
         if duplicate:
             raise ValueError('这首歌已收藏，请在左侧打开已有记录编辑。')
@@ -187,15 +198,4 @@ def save_edit(root, payload):
         tracks = [item if t['id'] == identifier else t for t in tracks] if existing else [item, *tracks]
     else:
         raise ValueError('不支持的操作。')
-    source = root / 'music/library.json'
-    original = source.read_bytes() if source.exists() else None
-    try:
-        atomic_write(source, json.dumps({'version': 1, 'tracks': tracks}, ensure_ascii=False, indent=2) + '\n')
-        build_music(root)
-    except Exception:
-        if original is None:
-            source.unlink(missing_ok=True)
-        else:
-            source.write_bytes(original)
-        raise
-    return read_state(root)
+    return tracks

@@ -19,11 +19,6 @@
     <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
     <link rel="stylesheet" href="assets/fonts/fonts.css">
-    <!-- 地图组件（自托管，避免第三方 CDN 在部分地区不可用） -->
-    <link rel="stylesheet" href="assets/vendor/leaflet.css">
-    <link rel="stylesheet" href="assets/vendor/MarkerCluster.css">
-    <script src="assets/vendor/leaflet.js"></script>
-    <script src="assets/vendor/leaflet.markercluster.js"></script>
     <link rel="stylesheet" href="assets/site.css">
     <style>
         :root {
@@ -135,6 +130,23 @@
             justify-content: space-between;
             gap: 20px;
         }
+
+        .collection-tools { display: flex; align-items: center; gap: 14px; }
+        .photo-search {
+            width: min(250px, 34vw);
+            height: 36px;
+            padding: 0 12px;
+            border: 1px solid var(--line);
+            border-radius: 6px;
+            outline: none;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--ink);
+            font: inherit;
+            font-size: 0.8rem;
+        }
+        .photo-search:focus { border-color: rgba(255, 255, 255, 0.42); }
+        .photo-search::placeholder { color: var(--soft); }
+        .search-count { min-width: 50px; color: var(--soft); font: 0.66rem var(--mono); text-align: right; }
 
         .collection-kicker {
             color: var(--soft);
@@ -434,6 +446,7 @@
         }
 
         .row { display: flex; gap: 3px; max-width: 100%; overflow: hidden; }
+        .row { contain: layout paint; }
 
         .cell {
             position: relative;
@@ -455,8 +468,11 @@
             height: 100%;
             object-fit: cover;
             display: block;
+            background: #15151a;
             transition: transform 0.55s cubic-bezier(0.2, 0.6, 0.2, 1), filter 0.55s;
         }
+
+        .cell { content-visibility: auto; contain-intrinsic-size: auto 220px; }
 
         .cell:hover img { transform: scale(1.07); filter: brightness(1.04); }
 
@@ -777,6 +793,10 @@
             .lb-prev { left: 8px; } .lb-next { right: 8px; }
             .replay-btn { bottom: 18px; }
             .replay-cap { bottom: 72px; max-width: 86vw; overflow: hidden; text-overflow: ellipsis; }
+            .rows { gap: 2px; padding-top: 12px; }
+            .row { gap: 2px; }
+            .chapter-head { gap: 14px; }
+            .cover-title { letter-spacing: 0.2em; text-indent: 0.2em; }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -834,11 +854,15 @@
     <main id="album">
         <div id="grid-view">
             <div class="collection-toolbar" id="collection-toolbar" hidden>
-                <div class="collection-heading">
+            <div class="collection-heading">
                     <span class="collection-kicker">GRID VIEW</span>
-                    <div class="collection-tabs" role="tablist" aria-label="网格分类方式">
+                <div class="collection-tools">
+                    <label class="collection-tabs" role="tablist" aria-label="网格分类方式">
                         <button id="btn-time" class="active" role="tab" aria-selected="true">时间</button>
                         <button id="btn-place" role="tab" aria-selected="false">地点</button>
+                    </label>
+                    <input class="photo-search" id="photo-search" type="search" placeholder="搜索地点、标题或日期" aria-label="搜索照片">
+                    <span class="search-count" id="search-count" aria-live="polite"></span>
                     </div>
                 </div>
                 <nav class="place-index" id="place-index" aria-label="地点索引" hidden></nav>
@@ -1011,6 +1035,7 @@
 
     <script>
         let photos = [];
+        let visiblePhotoIndexes = [];
         let map = null, cluster = null, markers = [];
         let current = -1;
         let replaying = false, replayToken = 0, pulse = null;
@@ -1018,6 +1043,7 @@
         let revealObs = null;
         let relayoutTimer = null;
         let collectionMode = 'time';
+        let mapAssetsPromise = null;
 
         const $ = id => document.getElementById(id);
         const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1053,6 +1079,7 @@
             }
             photos = list;
             if (!photos.length) { showEmpty(); return; }
+            visiblePhotoIndexes = photos.map((_, i) => i);
 
             $('photo-fallback').hidden = true;
             $('collection-toolbar').hidden = false;
@@ -1173,7 +1200,8 @@
         function buildChapters(mode = collectionMode) {
             collectionMode = mode;
             const groups = new Map();
-            photos.forEach((p, i) => {
+            visiblePhotoIndexes.forEach(i => {
+                const p = photos[i];
                 const key = mode === 'place' ? placeFor(p) : (p.date || '未知').slice(0, 7); // YYYY-MM
                 if (!groups.has(key)) groups.set(key, []);
                 groups.get(key).push(i);
@@ -1231,6 +1259,9 @@
                     <div class="rows"></div>
                 </section>`;
             }).join('');
+            $('search-count').textContent = `${visiblePhotoIndexes.length} / ${photos.length}`;
+            $('grid-empty').hidden = visiblePhotoIndexes.length > 0;
+            if (!visiblePhotoIndexes.length) $('grid-empty').innerHTML = '<strong>没有找到匹配的照片</strong>';
 
             layoutAll();
 
@@ -1312,6 +1343,14 @@
             $('btn-map').addEventListener('click', () => setMode('map'));
             $('btn-time').addEventListener('click', () => buildChapters('time'));
             $('btn-place').addEventListener('click', () => buildChapters('place'));
+            $('photo-search').addEventListener('input', e => {
+                const query = e.target.value.trim().toLocaleLowerCase();
+                visiblePhotoIndexes = photos.map((photo, index) => ({ photo, index }))
+                    .filter(({ photo }) => [photo.title, photo.city, photo.location, photo.desc, photo.date, photo.file]
+                        .some(value => String(value || '').toLocaleLowerCase().includes(query)))
+                    .map(({ index }) => index);
+                buildChapters(collectionMode);
+            });
             $('chapters').addEventListener('click', e => {
                 const cell = e.target.closest('.cell');
                 if (cell) openLightbox(+cell.dataset.i);
@@ -1377,13 +1416,37 @@
             $('topbar').classList.toggle('solid', isMap);
             scrollTo({ top: 0, behavior: 'auto' });
             if (isMap) {
-                if (!map) initMap();
+                if (!map) loadMapAssets().then(initMap).catch(() => initMap());
                 else setTimeout(() => map.invalidateSize(), 0);
             }
             if (!isMap && replaying) stopReplay();
         }
 
         /* ---------- 地图 ---------- */
+        function loadMapAssets() {
+            if (mapAssetsPromise) return mapAssetsPromise;
+            mapAssetsPromise = new Promise((resolve, reject) => {
+                for (const href of ['assets/vendor/leaflet.css', 'assets/vendor/MarkerCluster.css']) {
+                    const stylesheet = document.createElement('link');
+                    stylesheet.rel = 'stylesheet';
+                    stylesheet.href = href;
+                    document.head.append(stylesheet);
+                }
+                const leaflet = document.createElement('script');
+                leaflet.src = 'assets/vendor/leaflet.js';
+                leaflet.onload = () => {
+                    const clusterScript = document.createElement('script');
+                    clusterScript.src = 'assets/vendor/leaflet.markercluster.js';
+                    clusterScript.onload = resolve;
+                    clusterScript.onerror = reject;
+                    document.head.append(clusterScript);
+                };
+                leaflet.onerror = reject;
+                document.head.append(leaflet);
+            });
+            return mapAssetsPromise;
+        }
+
         function initMap() {
             if (!window.L || !L.markerClusterGroup) {
                 $('map').innerHTML = '<div class="map-message"><strong>地图暂时不可用</strong><span>照片仍可在网格中浏览。</span></div>';
@@ -1623,7 +1686,9 @@
         }
 
         function stepLightbox(d) {
-            openLightbox((current + d + photos.length) % photos.length);
+            const position = visiblePhotoIndexes.indexOf(current);
+            const next = (position + d + visiblePhotoIndexes.length) % visiblePhotoIndexes.length;
+            openLightbox(visiblePhotoIndexes[next] ?? current);
             slideIn(d);
         }
 

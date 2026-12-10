@@ -41,16 +41,25 @@ async function run(width, height, reduced) {
   }
   assert(doc.documentElement.scrollWidth <= width, 'horizontal page overflow');
   assert(doc.querySelectorAll('.year-section').length === 3, 'year grouping');
-  for (const shelf of doc.querySelectorAll('.shelf')) {
-    assert(shelf.scrollWidth <= shelf.clientWidth, 'shelf needs horizontal scrolling');
-    assert(win.getComputedStyle(shelf).overflowX === 'visible', 'shelf must not be a scroller');
+  for (const shelf of doc.querySelectorAll('.year-shelves')) {
+    assert(shelf.scrollWidth <= shelf.clientWidth, 'year grid needs horizontal scrolling');
+    assert(win.getComputedStyle(shelf).display === 'grid', 'books must use a responsive cover grid');
     for (const book of shelf.querySelectorAll('.book')) {
       const rect = book.getBoundingClientRect();
       const row = shelf.getBoundingClientRect();
-      assert(rect.left >= row.left && rect.right <= row.right, 'book clipped outside its row');
+      assert(rect.left >= row.left && rect.right <= row.right, 'book cover clipped outside its grid');
+      assert(book.querySelector('.book-cover') && book.querySelector('.book-summary'), 'cover and synopsis missing');
     }
   }
   const books = [...doc.querySelectorAll('.book')];
+  const search = $('#essay-search');
+  assert(search, 'shelf search control');
+  for (const [query, count] of [['山就在那里', 1], ['2024', 1], ['乡愁', 1], ['没有这篇', 0], ['', posts.length]]) {
+    search.value = query;
+    search.dispatchEvent(new win.Event('input', {bubbles:true}));
+    assert(doc.querySelectorAll('.book:not([hidden])').length === count, 'shelf search result: ' + query);
+    assert($('#search-empty').hidden === (count > 0 || !query), 'shelf search empty state: ' + query);
+  }
   books[0].click();
   await until(() => $('#reader-book .cover-page'));
   const coverStyle = win.getComputedStyle($('#reader-book>.page-left'));

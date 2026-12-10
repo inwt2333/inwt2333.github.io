@@ -30,7 +30,7 @@ const ready = new Promise((resolve,reject) => {
     browser = await chromium.launch({headless:true});
     const page = await browser.newPage({reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    for(const asset of ['classical-room-mobile.webp','chinese-room.webp','chinese-room-mobile.webp','western-room.webp','western-room-mobile.webp','japanese-room.webp']) {
+    for(const asset of ['entrance-room.webp','entrance-room-mobile.webp','classical-room-mobile.webp','chinese-room.webp','chinese-room-mobile.webp','western-room.webp','western-room-mobile.webp','japanese-room.webp','japanese-room-mobile.webp','roaming-room.webp','roaming-room-mobile.webp']) {
       assert.equal((await page.request.get(base+'/assets/music/'+asset)).status(),200,asset+' should be served');
     }
     for(const width of [1440,1024,390,320]) {
@@ -40,15 +40,25 @@ const ready = new Promise((resolve,reject) => {
         await page.evaluate(()=>document.fonts.ready);
         if(!route) {
           assert.equal(await page.locator('.room-doors .door').count(),5,'门厅应展示五间听音室');
-          for(const room of ['western','japanese']) assert.match(await page.locator('.door-'+room).evaluate(el=>getComputedStyle(el).backgroundImage),new RegExp(room+'-room\\.webp'));
+          for(const room of ['western','japanese','roaming']) assert.match(await page.locator('.door-'+room).evaluate(el=>getComputedStyle(el).backgroundImage),new RegExp(room+'-room\\.webp'));
+          assert.match(await page.locator('.room-background').evaluate(el=>getComputedStyle(el).backgroundImage),width<=760?/entrance-room-mobile\.webp/:/entrance-room\.webp/);
+          const entranceLayout=await page.evaluate(()=>({copy:document.querySelector('.entrance-copy').getBoundingClientRect().toJSON(),doors:document.querySelector('.room-doors').getBoundingClientRect().toJSON()}));
+          assert.ok(entranceLayout.copy.left>width*.35,'入口文案应留在右侧暗部');
+          if(width<=760) assert.ok(entranceLayout.doors.top>=880,'手机端应先展示走廊，再展示房间卡片');
         }
         if(route==='classical/' && width<=760) assert.match(await page.locator('.room-background').evaluate(el=>getComputedStyle(el).backgroundImage),/classical-room-mobile\.webp/);
         if(route==='chinese/') assert.match(await page.locator('.room-background').evaluate(el=>getComputedStyle(el).backgroundImage),width<=760?/chinese-room-mobile\.webp/:/chinese-room\.webp/);
         if(route==='western/') assert.match(await page.locator('.room-background').evaluate(el=>getComputedStyle(el).backgroundImage),width<=760?/western-room-mobile\.webp/:/western-room\.webp/);
-        if(route==='japanese/') assert.match(await page.locator('.room-background').evaluate(el=>getComputedStyle(el).backgroundImage),/japanese-room\.webp/);
+        if(route==='japanese/') assert.match(await page.locator('.room-background').evaluate(el=>getComputedStyle(el).backgroundImage),width<=760?/japanese-room-mobile\.webp/:/japanese-room\.webp/);
+        if(route==='roaming/') assert.match(await page.locator('.room-background').evaluate(el=>getComputedStyle(el).backgroundImage),width<=760?/roaming-room-mobile\.webp/:/roaming-room\.webp/);
+        if(route) {
+          const layout=await page.evaluate(()=>({title:document.querySelector('.room-intro').getBoundingClientRect().toJSON(),stage:document.querySelector('.record-stage').getBoundingClientRect().toJSON(),story:document.querySelector('.record-story').getBoundingClientRect().toJSON()}));
+          if(width<=760) assert.ok(layout.title.left>width*.35 && layout.stage.left>width*.3 && layout.story.top>layout.stage.bottom+150,'手机端应避开左侧场景并在场景之后展示曲目');
+          else assert.ok(layout.title.left>width*.38 && layout.stage.left>width*.43,'桌面端标题与唱片应落在右侧留白');
+        }
         assert.equal(await page.locator('.home-link').getAttribute('href'),route?'/music/':'/index.html','左上角应返回直接上级页面');
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,route+' overflow '+width);
-        if((width===1440 || width===390) && (route==='western/' || route==='japanese/')) await page.screenshot({path:path.join(reports,route.slice(0,-1)+'-'+width+'.png')});
+        if(width===1440 || width===390) await page.screenshot({path:path.join(reports,(route?route.slice(0,-1):'entrance')+'-'+width+'.png')});
       }
     }
     await page.goto(base+'/music/western/');

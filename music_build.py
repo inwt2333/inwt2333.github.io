@@ -2,6 +2,8 @@
 import json
 import hashlib
 import os
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
@@ -20,6 +22,8 @@ PAGE = '''<!doctype html>
 <meta name="description" content="Inwt 的私人留声室：古典、华语、欧美、日本与漫游，收藏唱片与没有散去的余音。">
 <meta name="theme-color" content="#19130e"><link rel="canonical" href="https://inwt233.cn/music/__PATH__">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" as="image" media="(width <= 760px)" href="/assets/music/__ROOM__-room-mobile.webp">
+<link rel="preload" as="image" media="(width > 760px)" href="/assets/music/__ROOM__-room.webp">
 <link rel="stylesheet" href="/assets/fonts/fonts.css"><link rel="stylesheet" href="/assets/music/music.css?v=__ASSET_VERSION__">
 <script src="/assets/music/music.js?v=__ASSET_VERSION__" defer></script></head>
 <body data-room="__ROOM__">
@@ -42,28 +46,91 @@ PAGE = '''<!doctype html>
 </body></html>'''
 
 
-def atomic_write(path, data):
-    path = Path(path)
+@contextmanager
+def library_lock(root):
+    """Serialize build and edit commands, including separate preview processes."""
+    identifier = hashlib.sha256(os.fsencode(os.path.normcase(Path(root).resolve()))).hexdigest()
+    lock_path = Path(tempfile.gettempdir()) / f'inwt-music-{identifier}.lock'
+    with lock_path.open('a+b') as lock:
+        if os.name == 'nt':
+            import msvcrt
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_LOCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def read_catalog(root):
+    directory = Path(root) / 'music'
+    catalog = directory / 'collection.json'
+    legacy = directory / 'library.json'
+    raw = catalog.read_bytes() if catalog.exists() else b''
+    if legacy.exists():
+        old = legacy.read_bytes()
+        if raw and json.loads(old) != json.loads(raw):
+            raise ValueError('两份旧曲库内容不同，请先核对 library.json 与 collection.json。两份文件都已保留。')
+        raw = old
+    data = json.loads(raw) if raw else {'version': 1, 'tracks': []}
+    if data.get('version', 1) != 1 or not isinstance(data.get('tracks'), list):
+        raise ValueError('无法读取这个版本的曲库。')
+    return data
+
+
+def write_bytes(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_suffix(path.suffix + '.tmp')
-    with temporary.open('w', encoding='utf-8', newline='\n') as output:
-        output.write(data)
-    os.replace(temporary, path)
+    with tempfile.NamedTemporaryFile(dir=path.parent, suffix='.tmp', delete=False) as temp:
+        staged = Path(temp.name)
+    try:
+        staged.write_bytes(content)
+        os.replace(staged, path)
+    finally:
+        staged.unlink(missing_ok=True)
 
 
-def build_music(root=ROOT):
-    root = Path(root)
+def publish_music(root, data):
+    """Replace only changed pages, then the canonical catalogue. Undo failed saves."""
+    directory = root / 'music'
+    files = render_pages(root, data)
+    files[directory / 'collection.json'] = json.dumps(data, ensure_ascii=False, indent=2) + '\n'
+    replaced = {}
+    try:
+        for path, content in files.items():
+            before = path.read_bytes() if path.is_file() else None
+            encoded = content.encode('utf-8')
+            if before == encoded:
+                continue
+            write_bytes(path, encoded)
+            replaced[path] = before
+        (directory / 'library.json').unlink(missing_ok=True)
+    except OSError:
+        for path, before in reversed(replaced.items()):
+            if before is None:
+                path.unlink(missing_ok=True)
+            else:
+                write_bytes(path, before)
+        raise
+
+
+def render_pages(root, data):
     asset_bytes = b''.join(
         (root / 'assets/music' / name).read_bytes()
         for name in ('music.css', 'music.js')
         if (root / 'assets/music' / name).is_file()
     )
     asset_version = hashlib.sha256(asset_bytes).hexdigest()[:12]
-    source = root / 'music/library.json'
-    data = json.loads(source.read_text(encoding='utf-8')) if source.exists() else {'tracks': []}
+    pages = {}
+    before, body = PAGE.split('<main id="main">')
+    entrance, rooms = body.split('<div class="listening-room" __ROOM_HIDDEN__>')
+    room_body, after = rooms.split('</main>')
     for room in ['entrance', *ROOMS]:
         title, genre, english, tagline = ROOMS.get(room, ('留声室', '', '', ''))
-        html = PAGE
+        if room == 'entrance':
+            section = entrance
+        else:
+            section = '<div class="listening-room">' + room_body
+        html = before + '<main id="main">' + section + '</main>' + after
         for key, value in {'TITLE': title, 'ROOM': room, 'ENGLISH': english, 'TAGLINE': tagline,
                            'PATH': '' if room == 'entrance' else room + '/',
                            'LANDING_HIDDEN': '' if room == 'entrance' else 'hidden',
@@ -73,8 +140,19 @@ def build_music(root=ROOT):
                            'BACK_LABEL': 'INWT' if room == 'entrance' else '留声室',
                            'ASSET_VERSION': asset_version}.items():
             html = html.replace('__' + key + '__', value)
-        atomic_write(root / 'music' / ('' if room == 'entrance' else room) / 'index.html', html)
-    atomic_write(root / 'music/collection.json', json.dumps({'version': 1, 'tracks': data['tracks']}, ensure_ascii=False, indent=2) + '\n')
+        if room != 'entrance':
+            tracks = [track for track in data['tracks'] if track['room'] == room]
+            payload = json.dumps(tracks, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+            html = html.replace('</main>', f'<script id="room-records" type="application/json">{payload}</script></main>', 1)
+        pages[root / 'music' / ('' if room == 'entrance' else room) / 'index.html'] = html
+    return pages
+
+
+def build_music(root=ROOT):
+    root = Path(root)
+    with library_lock(root):
+        data = read_catalog(root)
+        publish_music(root, data)
     return data
 
 
