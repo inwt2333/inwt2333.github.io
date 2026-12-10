@@ -91,7 +91,7 @@ def read_state(root):
 
 TEXT_FIELDS = {'title': 300, 'artist': 500, 'album': 500, 'note': 12000, 'composer': 300,
                'performers': 500, 'work': 300, 'date': 10, 'sourceId': 16, 'url': 2000, 'cover': 2000,
-               'playbackSourceId': 2000}
+               'playbackSourceId': 2000, 'noteUrl': 1000}
 
 
 def validate_track(track):
@@ -103,6 +103,10 @@ def validate_track(track):
         if not isinstance(value, str) or len(value) > maximum:
             raise ValueError(field + ' 格式不正确或文字过长。')
         item[field] = value.strip()
+    if item['noteUrl'] and not re.fullmatch(r'/post/[^/?#\\\s]+/', item['noteUrl']):
+        raise ValueError('随笔链接应为本站 /post/文章目录/ 地址。')
+    if item['noteUrl'] and any(segment in {'.', '..'} for segment in item['noteUrl'].split('/')):
+        raise ValueError('随笔链接格式不正确。')
     if not item['title']:
         raise ValueError('请填写曲名。')
     lines = track.get('excerptLines')

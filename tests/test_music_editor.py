@@ -73,6 +73,15 @@ class MusicEditorTest(unittest.TestCase):
                 self.save(**change)
         self.assertFalse((self.root/'music/library.json').exists())
 
+    def test_essay_link_survives_edit_and_build(self):
+        url = '/post/2026-11-10-流浪的小行星/'
+        state = self.save(noteUrl=url)
+        self.assertEqual(state['tracks'][0]['noteUrl'], url)
+        self.assertEqual(json.loads((self.root/'music/collection.json').read_text())['tracks'][0]['noteUrl'], url)
+        for invalid in ['https://evil.test/post/a/', '//evil.test/post/a/', '/post/../a/', '/post/a/?x=1', 'javascript:alert(1)']:
+            with self.assertRaises(ValueError):
+                editor.validate_track({**self.track, 'noteUrl': invalid})
+
     def test_redirect_cannot_leave_music_hosts(self):
         with self.assertRaises(ValueError):
             editor.MusicRedirect().redirect_request(None, None, 302, '', {}, 'http://127.0.0.1/private')
