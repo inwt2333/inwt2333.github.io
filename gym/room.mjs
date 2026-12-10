@@ -10,15 +10,20 @@ import { Reflector } from '../assets/vendor/three/addons/objects/Reflector.js';
 import { HDRLoader } from '../assets/vendor/three/addons/loaders/HDRLoader.js';
 import { RoomEnvironment } from '../assets/vendor/three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from '../assets/vendor/three/addons/lights/RectAreaLightUniformsLib.js';
-import { createMaterials } from './materials.mjs';
-import { createEquipment } from './equipment.mjs?v=journal-nov18';
+import { createMaterials } from './materials.mjs?v=pavilion-1';
+import { createEquipment } from './equipment.mjs?v=pavilion-1';
 import { batchStaticGroup } from './optimize.mjs';
 
 export async function createRoom({ container, onHover, onSelect, onMenu, onUnavailable, isPaused }) {
   const coarse = matchMedia('(pointer: coarse)').matches;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-  const pixelRatio = Math.min(devicePixelRatio, coarse ? 1.35 : 1.6);
+  // Software WebGL backends can expose full WebGL2 while rasterizing every
+  // mirror and depth pass on the CPU. Keep the physical materials and input.
+  const gl = renderer.getContext();
+  const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+  const software = debugInfo && /swiftshader|llvmpipe|software rasterizer|basic render driver|warp/i.test(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL));
+  const pixelRatio = Math.min(devicePixelRatio, software ? .8 : coarse ? 1.35 : 1.6);
   renderer.setPixelRatio(pixelRatio);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -33,8 +38,8 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
   scene.fog = new THREE.FogExp2('#aebeb6', .004);
   const camera = new THREE.PerspectiveCamera(65, 1, .08, 180);
   camera.rotation.order = 'YXZ';
-  const startPosition = new THREE.Vector3(6.7, 1.85, 8.7);
-  const startLook = new THREE.Vector3(.6, 1.1, -2.8);
+  const startPosition = new THREE.Vector3(5.65, 1.67, 6.47);
+  const startLook = new THREE.Vector3(.25, 1.18, -2.55);
   const direction = startLook.clone().sub(startPosition).normalize();
   const initialYaw = Math.atan2(-direction.x, -direction.z);
   const initialPitch = Math.asin(direction.y);
@@ -42,24 +47,23 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
   camera.position.copy(startPosition);
   camera.rotation.set(pitch, yaw, 0);
 
-  // Start with a tiny procedural studio environment. The photographic HDR is
-  // upgraded in the background after the first frame, so entry is immediate.
+  // Use the baked, world-aligned interior probe for the finished room. A small
+  // studio provides specular highlights immediately, even with HDR requests held.
   const pmrem = new THREE.PMREMGenerator(renderer);
   const studio = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(studio, .04, .1, 100, { size: 64 }).texture;
+  const initialEnvironment = pmrem.fromScene(studio, .04, .1, 100, { size: 32 });
+  scene.environment = initialEnvironment.texture;
+  scene.environmentIntensity = .73;
   studio.dispose();
-  new HDRLoader().load('studio-small.hdr', hdr => {
-    const previous = scene.environment;
-    const upgraded = pmrem.fromEquirectangular(hdr).texture;
-    scene.environment = upgraded;
-    previous.dispose();
+  new HDRLoader().load('room-light.hdr', hdr => {
+    const interior = pmrem.fromEquirectangular(hdr);
+    scene.environment = interior.texture;
+    scene.environmentIntensity = .9;
+    initialEnvironment.dispose();
     hdr.dispose();
+    pmrem.dispose();
     requestFrame();
-    scheduleInteriorProbe();
-    setTimeout(() => pmrem.dispose(), 0);
   }, undefined, () => pmrem.dispose());
-  scene.environmentIntensity = .82;
-  scene.environmentRotation.y = 1.5;
   // The wallpaper wraps around the whole horizon at infinity. Unlike a finite
   // plane, its sides cannot become visible when walking up to or along the glass.
   const scenery = new THREE.TextureLoader().load('scenery.webp', () => {
@@ -68,9 +72,9 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
   });
   scenery.colorSpace = THREE.SRGBColorSpace;
   scenery.mapping = THREE.EquirectangularReflectionMapping;
-  scene.backgroundIntensity = 1;
+  scene.backgroundIntensity = .88;
   scene.backgroundRotation.y = .6;
-  const m = createMaterials(renderer, () => requestFrame());
+  const m = createMaterials(renderer, requestFrame);
   const equipment = createEquipment(scene, m);
   const { box, cylinder, tube, mesh } = equipment;
   const architecture = new THREE.Group(); scene.add(architecture);
@@ -79,34 +83,50 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
   // Continuous, human-scale architecture: the viewer stands inside the room.
   box(architecture, [20, .2, 21], [0, -.12, 0], m.floor, .01);
   box(architecture, [14.7, .045, 12.2], [1.9, .012, -3], m.floorRubber, .008);
-  for (let x = -5.3; x < 9.1; x += 1.2) box(architecture, [.008, .003, 12.1], [x, .037, -3], m.rubber, 0);
-  for (let z = -8.9; z < 3.1; z += 1.2) box(architecture, [14.6, .003, .008], [1.9, .038, z], m.rubber, 0);
   for (let x = -9.8; x <= 10; x += 2.5) box(architecture, [.009, .003, 20.7], [x, -.011, 0], m.concrete, 0);
   for (let z = -10; z <= 10; z += 2.5) box(architecture, [19.8, .003, .009], [0, -.01, z], m.concrete, 0);
   box(architecture, [20, 5.8, .28], [0, 2.9, -9.5], m.wall, 0);
   box(architecture, [.28, 5.8, 20.5], [10, 2.9, .6], m.wall, 0);
   box(architecture, [20, 5.8, .28], [0, 2.9, 10.5], m.wall, 0);
   box(architecture, [20, .2, 21], [0, 5.7, .3], m.ceiling, 0);
-  for (let z = -9; z < 10.5; z += 2.7) box(architecture, [20, .28, .2], [0, 5.42, z], m.frame, 0);
-  for (const x of [-7.5, -3, 1.5, 6]) {
-    box(architecture, [.13, .07, 16.7], [x, 5.25, -.3], m.frame, .01);
-    box(architecture, [.044, .025, 16.5], [x, 5.2, -.3], m.ledWhite, .003);
+  // Suspended acoustic islands: slim suspension rods, oak soffits and a
+  // recessed luminous blade. Dark gaps reveal the continuous structure above.
+  for (const z of [-7.3,-2.5,2.3,7.1]) {
+    box(architecture,[19.8,.2,.23],[0,5.46,z],m.ceiling,.012);
+    for (const x of [-6.7,-.6,5.5]) {
+      const length=4.1;
+      for (const dx of [-1.45,1.45]) tube(architecture,[x+dx,5.55,z],[x+dx,5.12,z],.015,m.steel,8);
+      box(architecture,[length,.15,1.46],[x,5.09,z],m.frame,.035);
+      for(let j=-3;j<=3;j++) box(architecture,[length-.08,.075,.15],[x,4.99,z+j*.195],m.timber,.01);
+      box(architecture,[length-.24,.018,.045],[x,4.95,z+.195],m.led,.005);
+    }
   }
+  box(architecture, [19.6, .94, .05], [0,.54,-9.34], m.frame, .009);
   for (let x = -9.7; x < 9.9; x += .18) box(architecture, [.085, .9, .13], [x, .54, -9.31], m.timber, .006);
-  for (let z = -8.8; z < 9.8; z += .18) box(architecture, [.13, 5.3, .085], [9.82, 2.72, z], m.timber, .006);
+  for (let z = -8.8; z < 9.8; z += .24) box(architecture, [.13, 5.3, .14], [9.82, 2.72, z], m.timber, .006);
   box(architecture, [19.6, .018, .05], [0, 1.08, -9.2], m.led, .002);
   box(architecture, [.05, .025, 20.1], [9.66, .12, .45], m.led, .002);
   box(architecture, [19.8, .19, .1], [0, .1, -9.27], m.frame, .01);
 
-  for (let z = -9.5; z <= 10.5; z += 3.3) {
-    box(architecture, [.16, 5.7, .13], [-10, 2.85, z], m.frame, .01);
+  for (let z = -9.5; z < 10.4; z += 3.3) {
+    box(architecture, [.24, 5.64, .145], [-9.98, 2.82, z], m.frameLight, .012);
+    box(architecture, [.06, 5.6, .058], [-9.837, 2.82, z], m.frame, .005);
     box(glazing, [.06, 5.36, 3.14], [-10.02, 2.86, z + 1.65], m.glass, 0).castShadow = false;
   }
   for (const y of [.18, 4.95, 5.55]) box(architecture, [.16, .085, 20.8], [-10, y, .5], m.frame, .006);
-  box(architecture, [.42, .17, 20.8], [-9.87, .12, .5], m.concrete, .015);
+  box(architecture, [.52, .28, 20.8], [-9.82, .13, .5], m.wall, .015);
+  box(architecture, [.58, .06, 20.8], [-9.8, .29, .5], m.timber, .018);
+  for (const y of [3.98,4.36,4.74,5.12]) {
+    box(architecture, [.29,.048,20.4],[-10.15,y,.48],m.timber,.012,[0,0,-.19]);
+  }
+  // A plaster reveal frames the artwork bay and gives the mirror a deep sill.
+  box(architecture,[6.65,.14,.34],[6.35,4.82,-9.14],m.timber,.018);
+  box(architecture,[6.38,.018,.037],[6.35,4.757,-8.99],m.led,.004);
+  box(architecture,[12.06,.088,.26],[-3.1,1.115,-9.18],m.timber,.018);
+  for (const x of [3.1,5.22,7.27,9.47]) box(architecture,[.014,3.41,.018],[x,2.93,-9.345],m.steel,0);
 
   const mirror = new Reflector(new THREE.PlaneGeometry(11.8, 3.5), {
-    clipBias: .003, textureWidth: coarse ? 512 : 1024, textureHeight: coarse ? 384 : 512,
+    clipBias: .003, textureWidth: coarse || software ? 512 : 1024, textureHeight: coarse || software ? 384 : 512,
     color: 0xc1c8c3, multisample: 0,
   });
   mirror.position.set(-3.1, 2.95, -9.33); scene.add(mirror);
@@ -116,19 +136,20 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
 
   // Layered architectural lighting: diffuse window, soft sun, warm ceiling.
   RectAreaLightUniformsLib.init();
-  scene.add(new THREE.HemisphereLight('#dce9ef', '#68614f', .42));
-  const sunlight = new THREE.DirectionalLight('#ffead0', 3.15);
-  sunlight.position.set(-25, 17, -5); sunlight.target.position.set(2, 0, 2);
+  scene.add(new THREE.HemisphereLight('#deebf2', '#9f8775', .46));
+  const sunlight = new THREE.DirectionalLight('#ffe6cc', 2.55);
+  sunlight.position.set(-26, 12, 5); sunlight.target.position.set(2, 0, 2);
   sunlight.castShadow = true;
-  sunlight.shadow.mapSize.set(coarse ? 1024 : 2560, coarse ? 1024 : 2560);
+  const shadowSize = coarse || software ? 1024 : 2048;
+  sunlight.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(sunlight.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14, near: 1, far: 54 });
   sunlight.shadow.normalBias = .018; sunlight.shadow.bias = -.00012; sunlight.shadow.radius = 4;
   scene.add(sunlight, sunlight.target);
-  const windowLight = new THREE.RectAreaLight('#dcecf7', 1.2, 19, 4.4);
+  const windowLight = new THREE.RectAreaLight('#d7e8fa', 2.6, 18.5, 4.1);
   windowLight.position.set(-9.7, 3.1, .3); windowLight.lookAt(2, 1.2, .3); scene.add(windowLight);
   const warmFill = new THREE.DirectionalLight('#f4e4cd', .4); warmFill.position.set(5, 4.5, 8); scene.add(warmFill);
   for (const x of [-3, 3.5]) {
-    const light = new THREE.RectAreaLight('#fff0dc', .7, 3, 14);
+    const light = new THREE.RectAreaLight('#ffe4bf', 1.08, 3.5, 14);
     light.position.set(x, 5.1, -.3); light.lookAt(x, 0, -.3); scene.add(light);
   }
 
@@ -153,28 +174,40 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
 
   const props = new THREE.Group(); scene.add(props);
   for (const [x, z] of [[-9, -7.8], [9, 8.9]]) {
-    cylinder(props, .38, .72, [x, .4, z], m.pot, null, .45);
-    cylinder(props, .4, .025, [x, .77, z], m.soil);
-    for (let i = 0; i < 11; i++) {
-      const a = i * 2.4, y = 1.2 + (i % 4) * .24;
-      const px = x + Math.sin(a) * .48, pz = z + Math.cos(a) * .48;
-      tube(props, [x, .76, z], [px, y, pz], .012, m.leaf, 6);
-      const leaf = mesh(props, new THREE.SphereGeometry(1, 10, 8), m.leaf, [px, y + .13, pz], [.5, a, -.5]);
-      leaf.scale.set(.15, .46, .035);
+    cylinder(props, .34, .69, [x, .385, z], m.pot, null, .425, 40);
+    cylinder(props, .425, .04, [x, .735, z], m.pot, null, .425, 40);
+    cylinder(props, .405, .02, [x, .754, z], m.soil);
+    for (let i=0;i<14;i++) {
+      const a=i*2.4, spread=.37+(i%4)*.115, tall=1.36+(i%5)*.19;
+      const start=new THREE.Vector3(x+Math.sin(a)*.09,.75,z+Math.cos(a)*.09);
+      const root=new THREE.Vector3(x+Math.sin(a)*spread*.52,tall,z+Math.cos(a)*spread*.52);
+      tube(props,start.toArray(),root.toArray(),.012,m.leaf,8);
+      const positions=[], uvs=[], indices=[];
+      for(let j=0;j<=12;j++) {
+        const t=j/12, w=.132*Math.pow(Math.sin(t*Math.PI),.78)+.002;
+        const reach=spread*(.52+.98*t), y=tall+.48*t-.34*t*t;
+        for(const rib of [-1,0,1]) {
+          positions.push(x+Math.sin(a)*reach+Math.cos(a)*w*rib, y+w*(.24*Math.abs(rib)-.13*rib), z+Math.cos(a)*reach-Math.sin(a)*w*rib);
+          uvs.push(t,(rib+1)*.5);
+        }
+        if(j<12) for(let k=0;k<2;k++){const n=j*3+k; indices.push(n,n+1,n+3,n+1,n+4,n+3);}
+      }
+      const blade=new THREE.BufferGeometry();
+      blade.setIndex(indices);blade.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));blade.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));blade.computeVertexNormals();
+      mesh(props,blade,m.leaf);
     }
   }
-  box(props, [.67, .09, .45], [7.9, .87, 4.5], m.fabric, .025, [0, -.15, 0]);
-  box(props, [.61, .06, .4], [7.9, .95, 7.75], m.fabric, .025, [0, -.12, 0]);
-  cylinder(props, .085, .3, [8.2, .99, 7.33], m.steel);
-  cylinder(props, .055, .04, [8.2, 1.16, 7.33], m.plastic);
   for (let i = 0; i < 3; i++) cylinder(props, .28 - i * .035, .055, [8.9, .12 + i * .07, 1.9], m.plate);
-  cylinder(props, .43, .06, [8.5, 5.0, -9.22], m.frameLight, [Math.PI / 2, 0, 0]);
-  cylinder(props, .395, .063, [8.5, 5.0, -9.2], m.plastic, [Math.PI / 2, 0, 0]);
-  tube(props, [8.5, 5.0, -9.15], [8.31, 5.11, -9.15], .014, m.fabric);
-  tube(props, [8.5, 5.0, -9.15], [8.55, 5.3, -9.15], .009, m.fabric);
+  const clock = new THREE.Group();
+  clock.position.set(-3.1, 5.14, -9.22);
+  props.add(clock);
+  cylinder(clock, .29, .06, [0, 0, 0], m.frameLight, [Math.PI / 2, 0, 0]);
+  cylinder(clock, .268, .05, [0, 0, .021], m.plastic, [Math.PI / 2, 0, 0]);
+  tube(clock, [0, 0, .052], [-.13, .075, .052], .01, m.fabric);
+  tube(clock, [0, 0, .052], [.034, .202, .052], .007, m.fabric);
   for (let i = 0; i < 12; i++) {
     const a = i / 12 * Math.PI * 2;
-    cylinder(props, .013, .008, [8.5 + Math.sin(a) * .33, 5.0 + Math.cos(a) * .33, -9.15], m.fabric, [Math.PI / 2, 0, 0], .013, 8);
+    cylinder(clock, .009, .008, [Math.sin(a) * .224, Math.cos(a) * .224, .052], m.fabric, [Math.PI / 2, 0, 0], .009, 8);
   }
 
   const contactCanvas = document.createElement('canvas'); contactCanvas.width = contactCanvas.height = 128;
@@ -195,53 +228,11 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
   // Noninteractive equipment (bench and dumbbell rack) uses the same batching.
   for (const group of scene.children) if (group.isGroup && ![architecture, props, glazing, contacts].includes(group) && !group.userData.station) batchStaticGroup(group);
 
-  // Capture the gym itself for more convincing chrome and coated-steel reflections.
-  let probeQueued = false, probeReady = false;
-  function scheduleInteriorProbe() {
-    if (probeQueued || probeReady) return;
-    probeQueued = true;
-    setTimeout(() => {
-      probeQueued = false;
-      if (dead || !renderer.getContext()) return;
-      const resolution = coarse ? 64 : 128;
-      const cube = new THREE.WebGLCubeRenderTarget(resolution, {
-        type: THREE.HalfFloatType,
-        generateMipmaps: true,
-        minFilter: THREE.LinearMipmapLinearFilter,
-      });
-      const capture = new THREE.CubeCamera(.1, 38, cube);
-      capture.position.set(0, 2.3, .2);
-      scene.add(capture);
-      const oldEnvironment = scene.environment;
-      const wasMirrorVisible = mirror.visible;
-      scene.environment = null;
-      mirror.visible = false;
-      renderer.shadowMap.needsUpdate = true;
-      try {
-        capture.update(renderer, scene);
-        const local = new THREE.PMREMGenerator(renderer);
-        const result = local.fromCubemap(cube.texture);
-        scene.environment = result.texture;
-        scene.environmentIntensity = coarse ? .68 : .78;
-        oldEnvironment?.dispose();
-        probeReady = true;
-        requestFrame();
-        setTimeout(() => local.dispose(), 0);
-      } catch {
-        scene.environment = oldEnvironment;
-      } finally {
-        mirror.visible = wasMirrorVisible;
-        scene.remove(capture);
-        cube.dispose();
-      }
-    }, 1800);
-  }
-  scheduleInteriorProbe();
-
-  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: coarse ? 0 : 2 }));
+  const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: coarse || software ? 0 : 2 }));
   composer.addPass(new RenderPass(scene, camera));
   const ao = new SSAOPass(scene, camera, 1, 1, coarse ? 8 : 12);
-  ao.kernelRadius = .16; ao.minDistance = .001; ao.maxDistance = .09;
+  ao.kernelRadius = .105; ao.minDistance = .001; ao.maxDistance = .035;
+  ao.enabled = !software;
   composer.addPass(ao);
   const outline = new OutlinePass(new THREE.Vector2(1, 1), scene, camera);
   outline.edgeStrength = 2.5; outline.edgeGlow = .15; outline.edgeThickness = 1;
@@ -274,18 +265,6 @@ export async function createRoom({ container, onHover, onSelect, onMenu, onUnava
     if (id === selected) return;
     selected = id;
     outline.selectedObjects = id ? equipment.groups.get(id) || [] : [];
-    for (const [key, list] of equipment.groups) for (const group of list) group.traverse(o => {
-      if (!o.isMesh || !o.material.isMeshStandardMaterial) return;
-      if (!o.userData.originalMaterial) o.userData.originalMaterial = o.material;
-      if (key === id) {
-        if (!o.userData.hoverMaterial) {
-          const material = o.userData.originalMaterial.clone();
-          material.emissive.add(new THREE.Color('#383422')); material.emissiveIntensity = .32;
-          o.userData.hoverMaterial = material;
-        }
-        o.material = o.userData.hoverMaterial;
-      } else o.material = o.userData.originalMaterial;
-    });
     renderer.domElement.style.cursor = id ? 'pointer' : 'grab';
     onHover(id); requestFrame();
   }
