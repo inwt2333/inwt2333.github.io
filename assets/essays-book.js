@@ -75,14 +75,18 @@
     }
 
     var palettes = [
-        ['#667b79', '#d5d0b6'], ['#786b61', '#d9c3a9'], ['#876b63', '#d8b99c'],
-        ['#596f83', '#c6d1d0'], ['#756b83', '#d4c6d1'], ['#657c64', '#c9d0b4'],
-        ['#8a6b4f', '#dec59e'], ['#7b5961', '#d6b4b3']
+        ['#335b58', '#c9b994'], ['#a65c43', '#e3bc96'], ['#4b6074', '#b8c4bf'],
+        ['#6d6048', '#d7c792'], ['#66576e', '#cbb9c8'], ['#64735c', '#c8c69f'],
+        ['#8a584b', '#d9b6a2'], ['#4f6271', '#b9c9cd']
     ];
 
     function motifFor(post) {
         if (post.motif) return post.motif;
         var text = (post.title || '') + (post.summary || '');
+        if (/行星|星球|宇宙|流浪/.test(text)) return 'orbit';
+        if (/金门|旅游|旅行|洱海/.test(text)) return 'ticket';
+        if (/长江|白鹤梁|石鱼|石头/.test(text)) return 'river';
+        if (/日记|从前|记忆|回忆|自己/.test(text)) return 'journal';
         if (/山|云|海|彩云|金门|长江|石头|洱海/.test(text)) return 'mountain';
         if (/车|火车|铁路|列车|远方|离乡|票/.test(text)) return 'train';
         if (/十八|高考|年岁|生日|小孩|未来/.test(text)) return 'calendar';
@@ -92,26 +96,41 @@
 
     function paletteFor(post, index) {
         if (/^#[0-9a-f]{6}$/i.test(post.accent || '')) return [post.accent, '#ded2b9'];
-        return palettes[hash((post.title || '') + index) % palettes.length];
+        return palettes[index % palettes.length];
     }
 
-    function motifSvg(motif, detail) {
-        var stroke = detail ? 'rgba(51,39,31,.72)' : 'rgba(255,244,215,.72)';
-        var fill = detail ? 'rgba(179,67,43,.18)' : 'rgba(247,232,190,.18)';
-        if (motif === 'train') return '<svg viewBox="0 0 180 180" fill="none" aria-hidden="true"><path d="M18 137h144M28 155l38-49m86 49-38-49M35 115h110" stroke="' + stroke + '" stroke-width="3"/><rect x="53" y="35" width="74" height="76" rx="8" fill="' + fill + '" stroke="' + stroke + '" stroke-width="3"/><path d="M65 49h18v21H65zm32 0h18v21H97zM67 93h46M67 108l-10 18m56-18 10 18" stroke="' + stroke + '" stroke-width="3"/></svg>';
-        if (motif === 'calendar') return '<svg viewBox="0 0 180 180" fill="none" aria-hidden="true"><rect x="32" y="36" width="116" height="112" rx="4" fill="' + fill + '" stroke="' + stroke + '" stroke-width="3"/><path d="M32 67h116M60 25v25m60-25v25M52 88h18m20 0h18m-56 25h18m20 0h18m-56 25h18" stroke="' + stroke + '" stroke-width="4" stroke-linecap="round"/><circle cx="125" cy="112" r="17" fill="' + stroke + '" opacity=".7"/><path d="m118 112 5 5 10-12" stroke="#f7ead1" stroke-width="3"/></svg>';
-        if (motif === 'window') return '<svg viewBox="0 0 180 180" fill="none" aria-hidden="true"><path d="M28 28h124v124H28z" fill="' + fill + '" stroke="' + stroke + '" stroke-width="3"/><path d="M90 28v124M28 90h124" stroke="' + stroke + '" stroke-width="3"/><path d="M48 111c17-26 28-31 42-20 15 12 25-21 42-26" stroke="' + stroke + '" stroke-width="4"/><circle cx="126" cy="52" r="10" fill="' + stroke + '" opacity=".65"/></svg>';
-        return '<svg viewBox="0 0 180 180" fill="none" aria-hidden="true"><path d="M12 142c31-55 48-35 72-75 17-28 34-12 84-57" stroke="' + stroke + '" stroke-width="4"/><path d="M12 155c31-55 48-35 72-75 17-28 34-12 84-57M12 168c31-55 48-35 72-75 17-28 34-12 84-57" stroke="' + stroke + '" stroke-width="2" opacity=".55"/><path d="M20 118h38M123 56h38" stroke="' + stroke + '" stroke-width="3"/><circle cx="94" cy="85" r="7" fill="' + stroke + '"/></svg>';
+    function motifSvg(motif, detail, palette, post) {
+        var ink = detail ? '#594a3e' : palette[1];
+        var warm = detail ? '#b77359' : 'rgba(247,225,187,.78)';
+        var wash = detail ? '#e5d8c4' : '#f3dfb5';
+        var id = 'essay-art-' + hash(post.title || '');
+        var sky = '<defs><linearGradient id="' + id + '-sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="' + wash + '" stop-opacity=".58"/><stop offset="1" stop-color="' + ink + '" stop-opacity=".12"/></linearGradient><clipPath id="' + id + '-scene"><path d="M38 24h244v184H38z"/></clipPath></defs>';
+        var scene = '<path d="M28 145c4-44 34-82 74-99 37-16 88-16 126 3 42 21 66 58 64 98-2 31-27 53-70 61H98c-43-8-68-31-70-63Z" fill="url(#' + id + '-sky)" opacity=".68"/>';
+
+        if (motif === 'orbit') return '<svg viewBox="0 0 320 232" fill="none" aria-hidden="true">' + sky + scene + '<circle cx="223" cy="73" r="29" fill="' + warm + '" opacity=".65"/><circle cx="216" cy="66" r="25" fill="' + ink + '" opacity=".32"/><path d="M25 153c47-76 112-113 195-93 38 9 62 30 84 53-48 78-119 105-198 79-33-11-59-24-81-39Z" stroke="' + ink + '" stroke-width="2" opacity=".84"/><path d="M36 158c47-65 103-93 170-77 28 7 53 20 72 36-49 61-105 84-170 69-28-7-52-17-72-28Z" stroke="' + warm + '" stroke-width="1.5" stroke-dasharray="3 6"/><circle cx="66" cy="137" r="6" fill="' + warm + '"/><circle cx="271" cy="116" r="8" fill="' + ink + '"/><path d="M80 49v15m-7-8h15m139 119v12m-6-6h12M151 30v8m-4-4h8" stroke="' + ink + '" stroke-width="1.5" opacity=".78"/></svg>';
+
+        if (motif === 'ticket') return '<svg viewBox="0 0 320 232" fill="none" aria-hidden="true">' + sky + '<path d="M36 46h248v20c-13 0-21 8-21 19s8 19 21 19v65H36v-65c13 0 21-8 21-19s-8-19-21-19V46Z" fill="' + wash + '" fill-opacity=".22" stroke="' + ink + '" stroke-width="1.5"/><path d="M70 64h67m-67 11h45m119 80h-53" stroke="' + ink + '" stroke-width="1.5" opacity=".72"/><path d="M161 62v23m0 40v31" stroke="' + ink + '" stroke-width="1.5" stroke-dasharray="2 5"/><path d="M81 129c12-7 18-21 32-20 11 0 15 10 25 8 9-2 14-13 23-12 10 1 13 12 23 13 12 1 17-13 32-12 11 1 16 8 25 10" fill="' + warm + '" fill-opacity=".35" stroke="' + ink + '" stroke-width="1.5"/><path d="M79 137c20-7 35-5 50 2 15 7 29 8 46 0 16-8 31-9 49-1 12 5 20 6 34 1" stroke="' + warm + '" stroke-width="1.4" stroke-dasharray="2 4"/><circle cx="81" cy="129" r="4" fill="' + ink + '"/><circle cx="253" cy="118" r="4" fill="' + ink + '"/><path d="M47 181h226" stroke="' + ink + '" stroke-width="1" opacity=".5"/></svg>';
+
+        if (motif === 'river') return '<svg viewBox="0 0 320 232" fill="none" aria-hidden="true">' + sky + scene + '<path d="M32 164 81 71l38 44 37-80 48 61 28-34 61 102H32Z" fill="' + ink + '" fill-opacity=".18"/><path d="m69 96 12-25 21 24m40-13 14-47 23 33m31 12 15-17 16 19" stroke="' + warm + '" stroke-width="1.5"/><path d="M32 164c43-17 75-17 105-1 27 14 55 13 82-2 23-13 42-13 69-1" stroke="' + ink + '" stroke-width="1.5"/><path d="M37 174c31-8 54-7 80 4 27 11 56 9 82-3 27-13 52-12 84-1M41 185c31-8 55-6 81 5 24 10 51 8 77-3 27-11 52-10 80 0" stroke="' + warm + '" stroke-width="1.4" opacity=".88"/><path d="M57 199c24-10 44-9 63 3 18 11 36 10 54-3 19-13 39-12 62 1" stroke="' + ink + '" stroke-width="1.5" stroke-dasharray="3 5"/></svg>';
+
+        if (motif === 'journal') return '<svg viewBox="0 0 320 232" fill="none" aria-hidden="true"><path d="M160 45c-39-20-76-18-111 4v139c37-21 74-23 111-5 37-18 74-16 111 5V49c-35-22-72-24-111-4Z" fill="' + wash + '" fill-opacity=".16" stroke="' + ink + '" stroke-width="1.5"/><path d="M160 47v136m-88-112c24-9 48-8 72 1m-72 12c24-9 48-8 72 1m-72 12c24-9 48-8 72 1m88-26c-24-9-48-8-72 1m72 12c-24-9-48-8-72 1m72 12c-24-9-48-8-72 1" stroke="' + ink + '" stroke-width="1.2" opacity=".48"/><path d="M101 158c18-23 37-34 61-34-7 22-23 34-61 34Zm0 0c-7-22-18-34-36-41 1 21 13 35 36 41Zm58-2c13-14 28-22 46-24-4 16-18 25-46 24Z" fill="' + warm + '" fill-opacity=".28" stroke="' + ink + '" stroke-width="1.3"/><path d="M159 155c-8-17-20-28-36-35m36 35c10-16 22-27 39-34" stroke="' + ink + '" stroke-width="1.2"/><path d="m253 149 7 7-7 7-7-7z" fill="' + warm + '" opacity=".72"/></svg>';
+
+        if (motif === 'calendar') {
+            var mark = /十八|18/.test(post.title || '') ? '18' : (post.date || '').slice(-2);
+            return '<svg viewBox="0 0 320 232" fill="none" aria-hidden="true">' + sky + '<path d="M60 39h200v158H60z" fill="' + wash + '" fill-opacity=".2" stroke="' + ink + '" stroke-width="1.5"/><path d="M60 73h200M103 28v23m114-23v23" stroke="' + ink + '" stroke-width="1.5"/><path d="M80 92h15m14 0h15m14 0h15m14 0h15m14 0h15m14 0h15m-136 17h15m14 0h15m14 0h15m14 0h15m14 0h15m14 0h15m-136 17h15m14 0h15m14 0h15m14 0h15" stroke="' + ink + '" stroke-width="1.2" opacity=".4"/><circle cx="205" cy="157" r="27" fill="' + warm + '" fill-opacity=".24" stroke="' + warm + '" stroke-width="1.5"/><text x="205" y="167" text-anchor="middle" fill="' + ink + '" font-family="Noto Serif SC,serif" font-size="28">' + mark + '</text><path d="M80 164c14-10 25-10 36 0m-36 9h41" stroke="' + ink + '" stroke-width="1.3" opacity=".64"/></svg>';
+        }
+
+        if (motif === 'train') return '<svg viewBox="0 0 320 232" fill="none" aria-hidden="true">' + sky + scene + '<path d="M42 145c32-19 67-25 104-16 32 8 64 8 99-4 15-5 25-4 39 1v34H42z" fill="' + ink + '" fill-opacity=".13"/><path d="M67 121c0-10 8-18 18-18h127c18 0 32 8 42 22l12 15v20H62v-18c0-8 2-14 5-21Z" fill="' + wash + '" fill-opacity=".28" stroke="' + ink + '" stroke-width="1.6"/><path d="M91 109h46v35H82v-24c0-6 4-11 9-11Zm58 0h58c12 0 23 6 31 17l7 10h-96z" fill="' + warm + '" fill-opacity=".24" stroke="' + ink + '" stroke-width="1.3"/><path d="M76 145h179M52 174h218m-202 9h187m-163-9-19 9m165-9 19 9" stroke="' + ink + '" stroke-width="1.5"/><circle cx="105" cy="156" r="11" fill="' + wash + '" stroke="' + ink + '" stroke-width="1.5"/><circle cx="220" cy="156" r="11" fill="' + wash + '" stroke="' + ink + '" stroke-width="1.5"/><path d="M126 102V83h25v19m-12-19V70m-8 0h16M54 132h13m196 0h14" stroke="' + ink + '" stroke-width="1.4"/><path d="m84 97 17-18 19 18m93-5 15-16 17 18" stroke="' + ink + '" stroke-width="1.2" opacity=".6"/></svg>';
+
+        if (motif === 'window') return '<svg viewBox="0 0 320 232" fill="none" aria-hidden="true">' + sky + '<g clip-path="url(#' + id + '-scene)"><path d="M61 211V100c0-55 38-82 99-82s99 27 99 82v111z" fill="url(#' + id + '-sky)"/><circle cx="218" cy="67" r="17" fill="' + warm + '" opacity=".74"/><path d="M61 164h198v47H61z" fill="' + ink + '" fill-opacity=".13"/><path d="m61 161 33-39 27 23 26-53 38 44 24-25 50 47v53H61z" fill="' + ink + '" fill-opacity=".2"/><path d="M61 166c32-11 62-9 91 2 31 12 66 11 107-3m-198 16c35-10 66-7 94 3s61 9 104-2" stroke="' + warm + '" stroke-width="1.4"/><path d="M160 20v190" stroke="' + ink + '" stroke-width="1.7" opacity=".84"/><path d="M35 211V97c0-72 51-99 125-99s125 27 125 99v114M47 211V99c0-64 45-87 113-87s113 23 113 87v112" stroke="' + ink + '" stroke-width="1.7"/><path d="M28 211h264M38 203h244M45 42c9 13 14 28 14 44m216-44c-9 13-14 28-14 44" stroke="' + ink + '" stroke-width="1.5"/><path d="M38 125c-11 26-13 48-6 66 9-13 14-30 14-51m236-15c11 24 12 46 5 64-8-14-12-31-11-51" fill="' + warm + '" fill-opacity=".22" stroke="' + ink + '" stroke-width="1.2"/></svg>';
+
+        return '<svg viewBox="0 0 320 232" fill="none" aria-hidden="true">' + sky + scene + '<circle cx="230" cy="65" r="25" fill="' + warm + '" opacity=".74"/><path d="M20 174 75 104l31 35 53-91 55 75 31-36 57 87H20Z" fill="' + ink + '" fill-opacity=".22"/><path d="m48 139 27-35 19 22m49-30 16-48 24 34m44 34 25-28 24 36" stroke="' + warm + '" stroke-width="1.4"/><path d="M21 178c43-20 81-17 112 0 27 15 55 14 82-1 25-14 55-12 84 2" stroke="' + ink + '" stroke-width="1.3"/><path d="M24 187c43-19 78-16 110 1 29 15 55 15 83 0 28-14 55-12 81 2m-269 8c42-18 77-15 109 1 30 15 56 15 84 0 28-13 53-11 78 2" stroke="' + warm + '" stroke-width="1.3" opacity=".84"/><path d="M49 164c31-16 61-20 90-11m34 8c30-14 58-15 86-4" stroke="' + ink + '" stroke-width="1.2" stroke-dasharray="2 5"/></svg>';
     }
 
-    function coverArt(post, detail) {
+    function coverArt(post, detail, index) {
         if (post.cover_image && safeUrl(post.cover_image)) return '<img src="' + esc(safeUrl(post.cover_image)) + '" alt="" loading="lazy">';
-        var base = motifSvg(motifFor(post), detail);
-        var seed = hash(post.title || '');
-        // Each title has its own constellation, route and printing mark.
-        var ink = detail ? '#b3432b' : '#f5ddae';
-        var decoration = '<g opacity=".55" fill="none" stroke="' + ink + '" stroke-width="1"><circle cx="' + (25 + seed % 125) + '" cy="' + (20 + seed % 47) + '" r="' + (12 + seed % 16) + '"/><path stroke-dasharray="2 5" d="M12 ' + (150 - seed % 40) + ' Q80 ' + (25 + seed % 75) + ' 166 150"/></g>';
-        return base.replace('</svg>', decoration + '</svg>');
+        var palette = paletteFor(post, index == null ? essays.indexOf(post) : index);
+        return motifSvg(motifFor(post), detail, palette, post);
     }
 
     function hrefFor(post) {
@@ -127,7 +146,7 @@
         button.setAttribute('aria-label', '打开《' + post.title + '》');
         button.dataset.search = [year, post.title, post.summary || ''].join(' ').toLocaleLowerCase();
         button.style.setProperty('--accent', palette[0]);
-        button.innerHTML = '<span class="book-cover"><span class="cover-index mono">INWT / ' + String(index + 1).padStart(2, '0') + '</span><span class="book-art">' + coverArt(post, false) + '</span><strong class="cover-title">' + esc(post.title) + '</strong><span class="cover-footer mono"><span>ESSAY</span><time>' + esc((post.date || '').slice(0, 7)) + '</time></span></span><span class="book-details"><time class="book-date mono">' + esc(post.date || '') + '</time><span class="book-summary">' + esc(post.summary || '') + '</span><span class="book-open-label">打开阅读 <span aria-hidden="true">↗</span></span></span>';
+        button.innerHTML = '<span class="book-cover"><span class="cover-index mono"><span>INWT / ESSAYS</span><span>NO. ' + String(index + 1).padStart(2, '0') + '</span></span><span class="book-art">' + coverArt(post, false, index) + '</span><strong class="cover-title">' + esc(post.title) + '</strong><span class="cover-footer mono"><span>私人文集</span><time>' + esc((post.date || '').slice(0, 7)) + '</time></span></span><span class="book-details"><time class="book-date mono">' + esc(post.date || '') + '</time><span class="book-summary">' + esc(post.summary || '') + '</span><span class="book-open-label">打开阅读 <span aria-hidden="true">↗</span></span></span>';
         button.addEventListener('click', function () { openBook(index, button); });
         return button;
     }
@@ -285,7 +304,7 @@
     function buildPages(post, contentRoot) {
         var motif = motifFor(post);
         var palette = paletteFor(post, bookIndex);
-        var art = coverArt(post, true);
+        var art = coverArt(post, true, bookIndex);
         var number = String(bookIndex + 1).padStart(2, '0');
         var note = post.note || post.summary || (contentRoot.querySelector('p') || contentRoot).textContent.trim().slice(0, 180);
         var result = [
