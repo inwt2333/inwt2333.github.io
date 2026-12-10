@@ -133,6 +133,8 @@ const output = process.env.GYM_SCREENSHOT_DIR;
     await page.keyboard.press('Escape');
     await page.waitForSelector('#menu-dialog[open]');
     await page.locator('#reset-view').click();
+    await page.mouse.move(10, 10);
+    await page.locator('#toast').waitFor({ state: 'hidden' });
     const startFrame = await page.locator('canvas').first().screenshot();
     await page.mouse.move(650, 350);
     await page.mouse.down();
