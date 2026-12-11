@@ -514,6 +514,54 @@
         }
       ],
       "dish": "炸串"
+    },
+    "IMG_5402.jpeg": {
+      "date": "2026-12-10",
+      "location": "范妈妈山东水饺菜煎饼",
+      "dishes": [
+        {
+          "name": "香菇猪肉水饺",
+          "price": "27",
+          "note": "25个"
+        }
+      ],
+      "dish": "香菇猪肉水饺"
+    },
+    "IMG_5073.jpeg": {
+      "date": "2026-11-22",
+      "location": "Rural Tequila墨西哥餐厅",
+      "dishes": [
+        {
+          "name": "玉米薄片",
+          "price": "",
+          "note": ""
+        }
+      ],
+      "dish": "玉米薄片"
+    },
+    "IMG_5074.jpeg": {
+      "date": "2026-11-22",
+      "location": "Rural Tequila墨西哥餐厅",
+      "dishes": [
+        {
+          "name": "塔可",
+          "price": "",
+          "note": ""
+        }
+      ],
+      "dish": "塔可"
+    },
+    "IMG_5390.jpeg": {
+      "date": "2026-12-09",
+      "location": "兰溪牛肉面",
+      "dishes": [
+        {
+          "name": "番茄牛肉汤面",
+          "price": "22",
+          "note": "大冷天吃上这么一顿热乎汤面多是一件美事啊"
+        }
+      ],
+      "dish": "番茄牛肉汤面"
     }
   },
   "meals": {
