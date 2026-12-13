@@ -6,7 +6,7 @@
     <title>随笔 · Inwt</title>
     <meta name="description" content="Inwt 的随笔——一排私人藏书，记录走过的地方和当时的自己。">
     <link rel="canonical" href="https://inwt233.cn/essays.html">
-    <meta name="theme-color" content="#f7f3ea">
+    <meta name="theme-color" content="#191e1a">
     <meta property="og:site_name" content="Inwt · 小站">
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://inwt233.cn/essays.html">
@@ -22,14 +22,12 @@
     <link rel="stylesheet" href="assets/site.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;900&family=Space+Mono:wght@400;700&display=swap" media="print" onload="this.media='all'">
-    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;900&family=Space+Mono:wght@400;700&display=swap"></noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;900&family=Space+Mono:wght@400;700&display=swap">
     <style>
         :root { --paper:#f7f3ea; --paper-deep:#efe9da; --ink:#26211a; --ink-soft:#7a705e; --line:#ddd3bf; --seal:#b3432b; --wood:#604d3d; --wood-dark:#3f3028; }
         * { box-sizing:border-box; margin:0; padding:0; }
         html { scroll-behavior:smooth; }
-        body { min-height:100vh; color:var(--ink); background:var(--paper); font-family:'Noto Serif SC','Songti SC',serif; -webkit-font-smoothing:antialiased; }
-        body::before { content:''; position:fixed; inset:0; z-index:0; pointer-events:none; opacity:.45; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .5 0 0 0 0 .42 0 0 0 .05 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
+        body { min-height:100vh; color:#e8ddc3; background:#191e1a; font-family:'Noto Serif SC','Songti SC',serif; -webkit-font-smoothing:antialiased; }
         .mono { font-family:'Space Mono',monospace; letter-spacing:.14em; }
         .page-nav { position:sticky; top:0; z-index:20; border-bottom:1px solid var(--line); background:rgba(247,243,234,.86); backdrop-filter:blur(10px); }
         .page-nav-inner { max-width:1100px; height:60px; margin:auto; padding:0 28px; display:flex; align-items:center; justify-content:space-between; }
@@ -112,12 +110,19 @@
         }
         @media (prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; } }
     </style>
+    <link rel="stylesheet" href="assets/essays-book.css?v=20261213">
+    <link rel="stylesheet" href="assets/library/shelf.css?v=20261213">
 </head>
 <body>
-    <header class="page-nav"><div class="page-nav-inner"><a class="nav-brand" href="index.html"><span class="dot" aria-hidden="true"></span>Inwt · 随笔</a><nav class="nav-links" aria-label="页面导航"><a href="index.html">主页</a><a href="essays.html" aria-current="page">随笔</a><a href="gallery.html">摄影集</a><a href="about.html">关于</a></nav></div></header>
+    <header class="page-nav"><div class="page-nav-inner"><a class="nav-brand" href="index.html"><span class="library-mark" aria-hidden="true"></span>Inwt</a><nav class="nav-links" aria-label="页面导航"><a href="index.html">主页</a><a href="essays.html" aria-current="page">随笔</a><a href="gallery.html">摄影集</a><a href="about.html">关于</a></nav></div></header>
     <main class="library-shell">
-        <section class="hero"><div class="hero-copy"><div class="hero-eyebrow mono">INWT / NOTES & ESSAYS</div><h1>随笔</h1><p class="hero-desc">写给路上的风景，也写给走过那些风景的自己。</p></div><div class="hero-index"><span class="hero-index-number" id="hero-count">14</span><span class="mono">篇文字<br>持续收录</span></div></section>
-        <div class="library-meta"><span class="mono" id="essay-count" aria-live="polite">随笔藏书</span><label class="shelf-search" hidden><span class="sr-only">搜索随笔</span><input id="essay-search" type="search" placeholder="搜索标题、年份或摘要" autocomplete="off"></label></div>
+        <div class="library-heading">
+            <div><span class="library-imprint" lang="en">INWT PRIVATE LIBRARY</span><h1>随笔书房</h1></div>
+            <div class="library-tools">
+                <span id="essay-count" aria-live="polite"></span>
+                <label class="shelf-search" hidden><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><span class="sr-only">搜索随笔</span><input id="essay-search" type="search" placeholder="搜索藏书" autocomplete="off"></label>
+            </div>
+        </div>
         <section class="shelves" id="entries" aria-label="随笔书架">
 <!-- BEGIN ESSAY LINKS -->
 <div class="library-fallback"><ol><li><a href="post/2026-11-10-流浪的小行星/"><time>2026-11-10</time><strong>流浪的小行星</strong><span>上海的秋天匆匆退场，家乡却已落雪。一片梧桐叶、一段父母的视频，还有一首圆舞曲，让我重新想起那些用枯荣标记时间的树，以及离乡两年后，仍在异乡转啊转的自己。</span></a></li>
@@ -140,8 +145,7 @@
         <p class="search-empty" id="search-empty" role="status" hidden>没有找到匹配的随笔。</p>
         <footer class="page-footer"><span class="mono">© Inwt / PRIVATE LIBRARY</span><span style="display:flex;gap:18px"><a href="feed.xml">RSS 订阅</a><a href="index.html">← 返回主页</a></span></footer>
     </main>
-    <div class="reader" id="book-reader" role="dialog" aria-modal="true" aria-label="随笔阅读器" hidden><div class="reader-backdrop" data-close-reader></div><div class="reader-stage"><div class="reader-top"><span class="mono" id="reader-label">INWT / VOLUME</span><button type="button" id="reader-close">关闭书本 ×</button></div><button class="reader-arrow" id="reader-prev" type="button" aria-label="上一页">‹</button><div class="reader-book" id="reader-book"><article class="reader-page" data-page="01"></article><article class="reader-page" data-page="02"></article></div><button class="reader-arrow" id="reader-next" type="button" aria-label="下一页">›</button><div class="reader-bottom"><span id="reader-progress">01 / 01</span><span>·</span><a id="reader-full-link" href="#">原文 ↗</a></div></div></div>
-    <link rel="stylesheet" href="assets/essays-book.css?v=20261211-2">
-    <script src="assets/essays-book.js?v=20261211-3" defer></script>
+    <div class="reader" id="book-reader" role="dialog" aria-modal="true" aria-label="随笔阅读器" hidden><div class="reader-backdrop" data-close-reader></div><div class="reader-stage"><div class="reader-top"><span class="mono" id="reader-label">INWT / VOLUME</span><button type="button" id="reader-close">放回书架 ×</button></div><button class="reader-arrow" id="reader-prev" type="button" aria-label="上一页">‹</button><div class="reader-book" id="reader-book"><article class="reader-page" data-page="01"></article><article class="reader-page" data-page="02"></article></div><button class="reader-arrow" id="reader-next" type="button" aria-label="下一页">›</button><div class="reader-bottom"><span id="reader-progress">01 / 01</span><span>·</span><a id="reader-full-link" href="#">原文 ↗</a></div></div></div>
+    <script src="assets/essays-book.js?v=20261213" defer></script>
 </body>
 </html>

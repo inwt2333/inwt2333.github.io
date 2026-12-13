@@ -43,12 +43,12 @@ async function run(width, height, reduced) {
   assert(doc.querySelectorAll('.year-section').length === 3, 'year grouping');
   for (const shelf of doc.querySelectorAll('.year-shelves')) {
     assert(shelf.scrollWidth <= shelf.clientWidth, 'year grid needs horizontal scrolling');
-    assert(win.getComputedStyle(shelf).display === 'grid', 'books must use a responsive cover grid');
+    assert(win.getComputedStyle(shelf).display === 'grid', 'books must fit the shelf grid');
     for (const book of shelf.querySelectorAll('.book')) {
       const rect = book.getBoundingClientRect();
       const row = shelf.getBoundingClientRect();
       assert(rect.left >= row.left && rect.right <= row.right, 'book cover clipped outside its grid');
-      assert(book.querySelector('.book-cover') && book.querySelector('.book-summary'), 'cover and synopsis missing');
+      assert(book.querySelector('.spine-title')?.textContent && book.getAttribute('aria-label'), 'spine title or accessible name missing');
     }
   }
   const books = [...doc.querySelectorAll('.book')];
@@ -120,6 +120,7 @@ async function run(width, height, reduced) {
     assert($('#reader-book>.page-left').textContent === oldLeft && $('#reader-book>.page-right').textContent === oldRight, 'reverse flip failed');
   }
   $('#reader-close').click();
+  await until(() => !$('.book-extraction'));
   // Exhaustively verify all books without spending minutes on duplicate animations.
   win.qaReducedMotion = true;
   let continuations = 0;
