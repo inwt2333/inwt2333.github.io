@@ -1,95 +1,84 @@
 import * as THREE from 'three';
 
-// Deterministic micro-textures: no per-frame noise, no third-party requests.
-export function createMaterials(renderer, onUpdate = () => {}) {
-  const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
-  let seed = 1597;
-  const random = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  function texture(kind, repeat = 1) {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 512;
-    const context = canvas.getContext('2d');
-    const pixels = context.createImageData(512, 512);
-    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
-      const index = (y * 512 + x) * 4;
-      let value;
-      if (kind === 'leather') value = 115 + random() * 85 + Math.sin(x * 2) * Math.sin(y * 2) * 18;
-      else if (kind === 'rubber') value = random() > .985 ? 180 : 55 + random() * 50;
-      else value = 125 + random() * 35 + 10 * Math.sin(x * .025) * Math.cos(y * .03);
-      pixels.data[index] = pixels.data[index + 1] = pixels.data[index + 2] = value;
-      pixels.data[index + 3] = 255;
-    }
-    context.putImageData(pixels, 0, 0);
-    const result = new THREE.CanvasTexture(canvas);
-    result.wrapS = result.wrapT = THREE.RepeatWrapping;
-    result.repeat.set(repeat, repeat);
-    result.anisotropy = anisotropy;
-    return result;
-  }
-  const leather = texture('leather', 2);
-  const powder = texture('concrete', 3);
-  const rubber = texture('rubber', 5);
-  const material = (color, roughness = .6, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, ...extra });
-  const m = {
-    frame: material('#323b3b', .39, .4, { bumpMap: powder, bumpScale: .00055 }),
-    shell: new THREE.MeshPhysicalMaterial({color:'#a5a89c',metalness:.48,roughness:.34,clearcoat:.36,clearcoatRoughness:.25}),
-    frameLight: material('#849396', .32, .74),
-    chrome: material('#bec8c6', .24, 1, { envMapIntensity: 1.3 }),
-    steel: material('#555d60', .43, .85),
-    bolt: material('#9ca4a3', .27, 1),
-    upholstery: material('#3b4643', .76, 0),
-    upholsteryWarm: material('#975c44', .75, 0),
-    seam: material('#5c534c', .68),
-    rubber: material('#1b1e1d', .88, 0, { bumpMap: rubber, bumpScale: .009 }),
-    plate: material('#282b2a', .5, .6, { bumpMap: powder, bumpScale: .005 }),
-    plastic: material('#1c2323', .45, .1),
-    cable: material('#4e5452', .5, .7),
-    brass: material('#aa9160', .3, .8),
-    glass: new THREE.MeshPhysicalMaterial({ color: '#a8c6cb', metalness: .1, roughness: .13, transparent: true, opacity: .08, side: THREE.DoubleSide, depthWrite: false }),
-    floor: material('#b9b4a7', .62, 0),
-    floorRubber: material('#e2e4df', .91, .01),
-    concrete: material('#494b47', .9, 0, { bumpMap: powder, bumpScale: .03 }),
-    wall: material('#c8c1b0', .91, 0),
-    ceiling: material('#424343', .88),
-    timber: material('#f4e4d2', .58, 0),
-    fabric: material('#c3c0aa', .95, 0, { bumpMap: leather, bumpScale: .025 }),
-    soil: material('#252b21', 1),
-    leaf: material('#496b42', .54, 0, {side: THREE.DoubleSide}),
-    pot: material('#5b5e50', .8, 0, { bumpMap: powder, bumpScale: .02 }),
-    led: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffe3af').multiplyScalar(1.6) }),
-    ledWhite: new THREE.MeshBasicMaterial({ color: new THREE.Color('#e4f0f0').multiplyScalar(1.5) }),
-    screen: material('#172726', .24, .2, { emissive: '#31534b', emissiveIntensity: .35 }),
-  };
+export function createMaterials(renderer, requestFrame) {
+  const anisotropy = Math.min(6, renderer.capabilities.getMaxAnisotropy());
   const loader = new THREE.TextureLoader();
-  // CC0 photographic concrete from Poly Haven, served from this site.
-  const paths = ['concrete-color.jpg', 'concrete-normal.jpg'];
-  paths.forEach((path, index) => {
-    const map = loader.load(`textures/${path}`, () => onUpdate(), undefined, () => {});
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.repeat.set(5, 5);
-    map.anisotropy = anisotropy;
-    if (index === 0) { map.colorSpace = THREE.SRGBColorSpace; m.floor.map = map; }
-    if (index === 1) { m.floor.normalMap = map; m.floor.normalScale = new THREE.Vector2(.065, .065); }
-  });
-  // Photographic grain and roughness keep leather highlights broad and uneven;
-  // plaster uses its own pores rather than the powder-coat noise of metal.
-  function surface(prefix, targets, repeat, normalScale) {
-    for (const [suffix, slot] of [['diff', 'map'], ['nor_gl', 'normalMap'], ['rough', 'roughnessMap']]) {
-      const map = loader.load(`textures/${prefix}-${suffix}.webp`, () => onUpdate(), undefined, () => {});
-      map.wrapS = map.wrapT = THREE.RepeatWrapping;
-      map.repeat.set(repeat, repeat);
-      map.anisotropy = anisotropy;
-      if (slot === 'map') map.colorSpace = THREE.SRGBColorSpace;
-      for (const target of targets) { target[slot] = map; target.normalScale = new THREE.Vector2(normalScale, normalScale); }
+  const standard = (color, roughness, metalness = 0, scale) => {
+    const material = new THREE.MeshStandardMaterial({ color, roughness, metalness });
+    if (scale) material.userData.metricUV = scale;
+    return material;
+  };
+  const light = color => new THREE.MeshBasicMaterial({ color, toneMapped: false });
+  const m = {
+    frame: standard('#293135', .37, .48),
+    frameLight: standard('#a5a8a4', .32, .78),
+    shell: standard('#465156', .29, .53),
+    chrome: standard('#e2e6ea', .155, .96),
+    steel: standard('#687073', .3, .82),
+    bolt: standard('#c1c6c4', .23, .86),
+    upholstery: standard('#232a2c', .63),
+    upholsteryWarm: standard('#a25a31', .59),
+    seam: standard('#665649', .76),
+    rubber: standard('#191c1e', .74),
+    plate: standard('#353c3f', .46, .37),
+    plastic: standard('#182123', .47),
+    cable: standard('#292a29', .39, .33),
+    brass: standard('#e99c3c', .29, .53),
+    floor: standard('#b1a99c', .53, .04, .46),
+    floorRubber: standard('#41484a', .68, .02, .5),
+    wall: standard('#d5cabc', .82, 0, .52),
+    concrete: standard('#8b867f', .8, 0, .5),
+    ceiling: standard('#272b2b', .77),
+    timber: standard('#b38660', .52, 0, .55),
+    fabric: standard('#edebdf', .92),
+    soil: standard('#29201c', .98),
+    leaf: standard('#4a6337', .58),
+    pot: standard('#b8ac95', .83, 0, .6),
+    led: light('#fff0cb'),
+    ledWhite: light('#fffbee'),
+    screen: standard('#142427', .19, .22),
+    glass: new THREE.MeshBasicMaterial({ color: '#c5e4ed', transparent: true, opacity: .055, depthWrite: false }),
+  };
+  m.leaf.side = THREE.DoubleSide;
+  // A diffuse map that is still downloading must not black out a surface. The
+  // one-pixel defaults also keep the same shader variants once the maps arrive.
+  const swatches = new Map();
+  function texture(path, normal = false, repeat = 1) {
+    const swatch = normal ? '#8080ff' : '#ffffff';
+    if (!swatches.has(swatch)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 1;
+      const context = canvas.getContext('2d');
+      context.fillStyle = swatch;
+      context.fillRect(0, 0, 1, 1);
+      swatches.set(swatch, canvas);
     }
+    const map = loader.load('textures/' + path, requestFrame);
+    map.image = swatches.get(swatch);
+    map.needsUpdate = true;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.repeat.setScalar(repeat);
+    map.anisotropy = anisotropy;
+    if (!normal) map.colorSpace = THREE.SRGBColorSpace;
+    return map;
   }
-  surface('leather', [m.upholstery, m.upholsteryWarm], 2.5, .26);
-  surface('rubber', [m.floorRubber], 1, .32);
-  const oak = loader.load('textures/oak-diff.webp', onUpdate);
-  oak.colorSpace = THREE.SRGBColorSpace;
-  oak.wrapS = oak.wrapT = THREE.RepeatWrapping;
-  oak.anisotropy = anisotropy;
-  m.timber.map = oak;
-  surface('plaster', [m.wall, m.concrete], 1, .24);
+  const leather = texture('leather-nor_gl.webp', true, 2.2);
+  for (const pad of [m.upholstery, m.upholsteryWarm]) {
+    pad.normalMap = leather;
+    pad.normalScale.setScalar(.35);
+  }
+  m.timber.map = texture('oak-diff.webp');
+  m.timber.color.set('#ccad8b');
+  m.floor.map = texture('stone.webp');
+  m.floor.normalMap = texture('concrete-normal.jpg', true, 1.4);
+  m.floor.normalScale.setScalar(.26);
+  const plaster = texture('plaster-nor_gl.webp', true);
+  for (const surface of [m.wall, m.concrete, m.pot]) {
+    surface.normalMap = plaster;
+    surface.normalScale.setScalar(.21);
+  }
+  m.floorRubber.map = texture('granules.webp');
+  m.floorRubber.normalMap = texture('rubber-nor_gl.webp', true);
+  m.floorRubber.normalScale.setScalar(.47);
   return m;
 }

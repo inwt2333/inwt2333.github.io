@@ -41,6 +41,7 @@ function save(next) {
   next = validateJournal(next);
   localStorage.setItem(storageKey, JSON.stringify(next));
   journal = next;
+  room?.updateCalendar();
 }
 
 function loadHTML(entry) {
@@ -306,6 +307,7 @@ addEventListener('storage', event => {
   if (event.key !== storageKey && event.key !== null) return;
   try {
     journal = event.newValue ? validateJournal(JSON.parse(event.newValue)) : { version: 1, entries: [], weights: [] };
+    room?.updateCalendar();
     if (detail.open) renderDetail();
   } catch { notify('另一页面的记录未能读取，请导出备份后检查。'); }
 });
@@ -352,7 +354,8 @@ addEventListener('keydown', event => {
   }
 });
 // Full-viewport scene. The journal remains independent of the GPU renderer.
-import('./room.mjs?v=pavilion-1').then(({ createRoom }) => createRoom({
+import('./room.mjs?v=terrace-1').then(({ createRoom }) => createRoom({
+  entries,
   container: $('#scene'),
   onHover: hint,
   onMenu: () => menu.showModal(),

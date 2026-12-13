@@ -17,7 +17,9 @@ const base = process.env.GYM_TEST_URL || 'http://127.0.0.1:8198/gym/';
       });
       let releaseAssets;
       const holdAssets = new Promise(resolve => { releaseAssets = resolve; });
-      await page.route(/\/(room-light\.hdr|scenery\.webp|textures\/[^/]+|art\/[^/]+)$/, async route => {
+      const held = new Set();
+      await page.route(url => /\/(textures|art)\/[^/]+$/.test(url.pathname), async route => {
+        held.add(new URL(route.request().url()).pathname);
         await holdAssets;
         await route.continue();
       });
@@ -25,7 +27,11 @@ const base = process.env.GYM_TEST_URL || 'http://127.0.0.1:8198/gym/';
       await page.goto(base, { waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => document.querySelector('#scene-loading').hidden, {}, { timeout: 30000 });
       assert.equal(await page.locator('#scene-fallback').isVisible(), false);
-      console.log(`${name}: entered in ${Date.now() - start} ms while all scene images and HDR were held`);
+      assert.ok(held.has(new URL('textures/lake.webp', base).pathname), 'the lake panorama must still be pending at entry');
+      console.log(`${name}: entered in ${Date.now() - start} ms while scene images were held`);
+      // WebKit can defer font readiness for screenshots until the pending images load.
+      releaseAssets();
+      await page.waitForLoadState('networkidle');
       await page.evaluate(() => {
         window.testHidden = false;
         document.dispatchEvent(new Event('visibilitychange'));
@@ -47,8 +53,6 @@ const base = process.env.GYM_TEST_URL || 'http://127.0.0.1:8198/gym/';
       await page.mouse.wheel(0, -80);
       const wheeled = await page.locator('canvas').first().screenshot();
       assert.equal(walked.equals(wheeled), false, 'trackpad / wheel must move the viewer');
-      releaseAssets();
-      await page.waitForLoadState('networkidle');
       await page.waitForTimeout(200);
       assert.deepEqual(errors, []);
       assert.equal(await page.title(), '训练馆 · Inwt');
