@@ -1,84 +1,70 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>xsy最喜欢的东西</title>
-  <meta name="description" content="一份不断增长、毫无章法但证据确凿的 xsy 喜爱清单。">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#f4f3ef">
-  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <meta name="theme-color" content="#100f2e">
+  <title>开往 527 的末班车 · xsy</title>
   <link rel="stylesheet" href="../assets/fonts/fonts.css">
-  <link rel="stylesheet" href="style.css?v=20261008-wind-chaser">
-  <script type="module" src="app.mjs?v=20261008-wind-chaser"></script>
+  <link rel="stylesheet" href="style.css?v=528">
+  <script type="module" src="app.mjs?v=528"></script>
 </head>
 <body>
-  <header class="cover">
-    <div class="cover__tape" aria-hidden="true">紧急通知：xsy说这页不够神经</div>
-    <p class="cover__issue">XSY FAVORITES ARCHIVE / ISSUE 0001</p>
-    <h1>xsy最喜欢的<br><mark><span data-favorite-count>0</span>样东西</mark></h1>
-    <p class="cover__dek">经本人长期观察、偶然提及与若干无法解释的眼神确认。本馆现已失去解释权。</p>
-    <button class="cover__launch" type="button" data-chaos-start>点此检查笑点是否到站 <span aria-hidden="true">↗</span></button>
-    <div class="cover__specimen" aria-hidden="true">
-      <span>🀄</span><span>🥌</span><span>♞</span><span>🌕</span><span>🛋️</span>
+<main>
+  <section id="sky" aria-label="夜班车">
+    <canvas id="landscape" aria-hidden="true"></canvas>
+    <nav>
+      <button id="logo" aria-label="按喇叭"><canvas width="30" height="22"></canvas>XSY 夜行线</button>
+      <div class="tools">
+        <button id="sound" aria-pressed="false" aria-label="音效"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9H6L11 5V19L6 15H2Z" fill="currentColor"/><path id="waves" stroke="currentColor" stroke-width="2" fill="none" d="M15 9L21 15M21 9L15 15"/></svg></button>
+        <button id="lost" aria-haspopup="dialog" aria-label="失物招领"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M9 7V3H15V7M7 7V21M17 7V21"/></svg><span>失物招领</span><b></b></button>
+        <button id="roster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4H21V9Q16 12 21 15V20H3V15Q8 12 3 9Z M14 5V8M14 10V14M14 16V19" fill="none" stroke="currentColor" stroke-width="2"/></svg>乘客名单 <b id="count"></b></button>
+      </div>
+    </nav>
+    <header>
+      <h1>开往 <button id="dial" aria-label="527">527</button> 的末班车</h1>
+      <p>xsy 最喜欢的 <span data-favorite-count></span> 样东西，都在这辆车上。</p>
+    </header>
+    <button id="whale" aria-label="摸摸鲸"></button>
+    <button id="tower" aria-label="钟楼"></button>
+    <button id="moon" aria-label="敲月亮" title="敲一敲，或者拖动月亮"></button>
+    <div class="train">
+      <button class="arrow prev" aria-label="上一排"></button>
+      <div id="coach">
+        <canvas id="bus" width="360" height="116" aria-hidden="true"></canvas>
+        <div data-favorites></div>
+        <button id="door" aria-label="按下车铃"></button>
+        <button id="driver" aria-label="询问司机"></button>
+        <button id="lamp" aria-label="车头灯"></button>
+      </div>
+      <button class="arrow next" aria-label="下一排"></button>
     </div>
-    <button class="cover__seal" type="button" data-mystery="seal" aria-label="检查绝对主观印章">绝对<br>主观</button>
-    <p class="cover__footnote">排名不分先后，精神状态另附。<span data-mystery-secret hidden>馆藏注脚：请勿向校巴询问笑点下落。</span></p>
-  </header>
-
-  <main>
-    <section class="incident" data-incident-stage data-scene="idle" aria-labelledby="incident-title">
-      <div class="incident__topline">
-        <span>XSY 本人质检 · 笑点整改现场</span>
-        <span data-incident-number>事故 00 / 07</span>
-      </div>
-      <div class="incident__body">
-        <div class="incident__copy" aria-live="polite">
-          <p class="incident__eyebrow" data-incident-eyebrow>本馆播报 / 等待触发</p>
-          <h2 id="incident-title" data-incident-title>严肃声明：笑点还在等校巴</h2>
-          <p class="incident__setup" data-incident-setup>经调查，它昨天说“下一辆就来”，目前仍未到站。</p>
-          <p class="incident__punchline" data-incident-punchline>请按下按钮，协助本馆展开荒唐事故调查。</p>
+    <div id="pages" aria-label="车窗分组"></div>
+  </section>
+  <section class="console" aria-label="售票员对话">
+    <div class="box">
+      <button id="portrait" aria-label="和售票员说话"><canvas width="44" height="44"></canvas></button>
+      <div class="dialogue" aria-live="polite">
+        <div class="byline">
+          <small id="speaker"></small>
+          <button id="profile" aria-haspopup="dialog" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="10" r="2"/><path d="M5 17v-1a3 3 0 0 1 6 0v1M14 10h5m-5 4h5"/></svg>
+            乘客档案
+          </button>
         </div>
-        <div class="incident__scene" aria-hidden="true">
-          <span class="incident__actor" data-incident-actor-a>🚌</span>
-          <span class="incident__actor" data-incident-actor-b>❔</span>
-          <span class="incident__stamp" data-incident-stamp>笑点失踪</span>
-        </div>
+        <p id="story"></p>
+        <button id="find" hidden></button>
       </div>
-      <button class="incident__next" type="button" data-chaos-next>启动神经整改 <span aria-hidden="true">→</span></button>
-    </section>
-    <section class="collection" aria-labelledby="collection-title">
-      <div class="collection__heading">
-        <p>THE COLLECTION</p>
-        <h2 id="collection-title">逐件清点</h2>
-        <span>新增藏品通过了喜欢审核，没通过常识审核</span>
-        <button class="collection__gravity" type="button" data-mystery="gravity" aria-pressed="false">借用重力 ↘</button>
-      </div>
-      <div class="collection__composure" aria-live="polite">
-        <span class="collection__composure-label">现场绷住率</span>
-        <strong data-composure>100%</strong>
-        <progress data-composure-progress max="100" value="100" aria-label="现场绷住率"></progress>
-        <span data-composure-verdict>目前仍在硬绷</span>
-        <button class="collection__replay" type="button" data-breakdown-replay hidden>重演失控现场 ↗</button>
-      </div>
-      <div class="favorites" data-favorites></div>
-    </section>
-  </main>
-
-  <footer>
-    <p>策展：不愿透露姓名的观察员</p>
-    <p>库存数字由页面自动清点</p>
-    <button class="footer__receipt" type="button" data-mystery="receipt">打印不存在的收据 ⌁</button>
-    <p class="footer__secret" data-mystery-receipt hidden>收据 № 0000：校园巴士，未到；笑点，已签收；总计：无法报销。</p>
-  </footer>
-
-  <div id="exhibit-dialog" class="exhibit-dialog" role="dialog" aria-modal="true" aria-labelledby="exhibit-dialog-title" hidden>
-    <div class="exhibit-dialog__backdrop" data-dialog-backdrop></div>
-    <section class="exhibit-dialog__panel" role="document">
-      <button class="exhibit-dialog__close" type="button" data-dialog-close aria-label="关闭">×</button>
-      <h2 id="exhibit-dialog-title" class="exhibit-dialog__title"></h2>
-      <div class="exhibit-dialog__content" data-dialog-content></div>
-    </section>
-  </div>
+      <div id="choices"></div>
+    </div>
+    <div class="foot"><span id="tip"></span><button id="ticket"><span>✦</span> 第 <i></i> 张票 <b></b></button></div>
+  </section>
+</main>
+<dialog id="exhibit-dialog" role="dialog" aria-modal="true" aria-labelledby="exhibit-dialog-title">
+  <form method="dialog"><button aria-label="关闭">×</button></form>
+  <h2 id="exhibit-dialog-title"></h2>
+  <div id="content"></div>
+</dialog>
 </body>
 </html>
